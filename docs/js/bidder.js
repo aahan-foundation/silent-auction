@@ -159,7 +159,8 @@
   function renderItemDynamic(item) {
     const L = A.live(item), st = A.itemStatus(item, myNo()), p = A.phase();
     const dyn = $('#dyn');
-    const canBid = p === 'open' && !L.sold && L.leader !== myNo();
+    const canBid = p === 'open' && !L.sold;
+    const leading = !!(me && L.count && L.leader === myNo());
     let head = `<div class="bid-now"><div>
         <small>${L.sold ? 'Sold with Buy Now' : p === 'closed' && L.count ? 'Winning bid' : L.count ? 'Current bid' : 'Starting bid'}</small>
         <div class="big num">${money(L.current != null ? L.current : item.starting_bid)}</div>
@@ -170,13 +171,14 @@
     if (L.sold) body = `<div class="alert ${L.leader === myNo() ? 'alert-green' : 'alert-gold'}" style="margin:14px 0 0">${L.leader === myNo() ? 'You bought this item. Thank you!' : 'This item was sold with Buy Now, so it\'s closed for bidding.'}</div>`;
     else if (p === 'closed') body = `<div class="alert ${L.leader === myNo() && L.count ? 'alert-green' : 'alert-gold'}" style="margin:14px 0 0">${L.leader === myNo() && L.count ? 'You won this item! Please visit the checkout table.' : 'Bidding has closed.'}</div>`;
     else if (p === 'before') body = `<div class="alert alert-gold" style="margin:14px 0 0">Bidding opens ${esc(A.fmtTime(S.settings.open_at, true))}.</div>`;
-    else if (L.leader === myNo() && me) body = `<div class="alert alert-green" style="margin:14px 0 0">You're the highest bidder. We'll show it here if someone outbids you.</div>`;
     else {
       if (bidAmount == null || bidAmount < L.minNext) bidAmount = L.minNext;
       const inc = item.min_increment;
       const quick = [L.minNext, L.minNext + inc, L.minNext + inc * 2];
       body = `
         ${st.key === 'outbid' ? `<div class="alert alert-red" style="margin:14px 0 0">You've been outbid. Bid again to take the lead.</div>` : ''}
+        ${leading ? `<div class="alert alert-green" style="margin:14px 0 0">You're the highest bidder at ${money(L.current)}. We'll show it here if someone outbids you.</div>
+          <div class="tiny muted" style="margin:12px 2px 0">To be safe, you can raise your own bid${L.buyNowAvail ? ' or buy it now' : ''}:</div>` : ''}
         <div class="quick">${quick.map((v) => `<button type="button" data-v="${v}" class="${v === bidAmount ? 'sel' : ''}">${money(v)}</button>`).join('')}</div>
         <div class="amount">
           <button class="step" type="button" id="minus" aria-label="Lower by ${inc}">−</button>
@@ -184,7 +186,7 @@
           <button class="step" type="button" id="plus" aria-label="Raise by ${inc}">+</button>
         </div>
         <div class="tiny muted" style="text-align:center;margin:-2px 0 10px">Minimum bid ${money(L.minNext)} · bids go up in ${money(inc)} steps</div>
-        <button class="btn btn-primary btn-block" id="placeBid">Place bid</button>
+        <button class="btn btn-primary btn-block" id="placeBid">${leading ? 'Raise my bid' : 'Place bid'}</button>
         ${L.buyNowAvail ? `<div class="or">or</div><button class="btn btn-gold btn-block" id="buyNow">Buy now for ${money(item.buy_now)}</button>` : ''}`;
     }
 
@@ -241,12 +243,14 @@
       const off = A.offStep(item, amount);
       if (off) { A.toast(`Bids go up in ${money(item.min_increment)} steps. Try ${money(Math.max(off[0], L.minNext))} or ${money(Math.max(off[1], L.minNext + item.min_increment))}.`, 'err'); return; }
       const big = amount >= L.minNext * 3 && amount - L.minNext >= 200;
-      sheet(`<h2>Confirm your bid</h2>
+      const raising = !!(L.count && L.leader === me.bidder_no);
+      sheet(`<h2>${raising ? 'Raise your own bid?' : 'Confirm your bid'}</h2>
         <p class="muted" style="margin:0 0 14px">${esc(A.code(item))} · ${esc(item.title)}</p>
         <div class="bigno num" style="font-size:44px">${money(amount)}</div>
+        ${raising ? `<div class="alert alert-gold">You're already winning at ${money(L.current)}. This raises your own bid to ${money(amount)}, so you'd pay more if you win.</div>` : ''}
         ${big ? `<div class="alert alert-gold">That's a lot more than the minimum of ${money(L.minNext)}. Please double-check.</div>` : ''}
         <p class="small muted" style="text-align:center">Bidder #${esc(me.bidder_no)} · Bids can't be taken back.</p>
-        <button class="btn btn-primary btn-block" id="go">Confirm bid of ${money(amount)}</button>
+        <button class="btn btn-primary btn-block" id="go">${raising ? `Raise my bid to ${money(amount)}` : `Confirm bid of ${money(amount)}`}</button>
         <button class="btn btn-ghost btn-block" id="cancel" style="margin-top:8px">Cancel</button>`, (ov, close) => {
         $('#cancel', ov).onclick = close;
         $('#go', ov).onclick = async (e) => {

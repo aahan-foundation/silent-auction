@@ -201,10 +201,22 @@ await step('A bid between the steps is refused (phone and server)', async () => 
   return `$${off} refused: "${msg.trim()}"`;
 });
 
-await step('The leader cannot outbid themselves', async () => {
-  const tok = await pb.evaluate(() => JSON.parse(localStorage.getItem('aahan-bidder')).token);
-  const r = await api('/rest/v1/rpc/place_bid', { p_token: tok, p_item_id: bidItem.id, p_amount: 100000 });
-  expect(r.status >= 400 && /already the highest/i.test(JSON.stringify(r.data)), `answered ${r.status}: ${JSON.stringify(r.data).slice(0, 100)}`);
+await step('The leader can raise their own bid (with an "already winning" confirm)', async () => {
+  await pb.goto(SITE + '#/item/' + bidItem.id);
+  await pb.waitForFunction(() => /highest bidder/i.test(document.querySelector('#dyn')?.innerText || ''), null, { timeout: 15000 });
+  await pb.waitForSelector('#placeBid', { timeout: 5000 });
+  expect(/raise my bid/i.test(await pb.innerText('#placeBid')), 'the leader sees no "Raise my bid" button');
+  const hasBuy = await pb.locator('#buyNow').count();
+  const before = Number((await pb.innerText('#dyn .big')).replace(/[^0-9]/g, ''));
+  await pb.click('#placeBid');
+  await pb.waitForSelector('.sheet #go', { timeout: 5000 });
+  const sheetTxt = await pb.innerText('.sheet');
+  expect(/raise your own bid/i.test(sheetTxt) && /already winning/i.test(sheetTxt), `confirm said: ${sheetTxt.slice(0, 120)}`);
+  await pb.click('.sheet #go'); await pb.waitForSelector('#toast.ok', { timeout: 15000 });
+  await pb.waitForFunction((b) => Number((document.querySelector('#dyn .big')?.innerText || '').replace(/[^0-9]/g, '')) > b, before, { timeout: 15000 });
+  const after = Number((await pb.innerText('#dyn .big')).replace(/[^0-9]/g, ''));
+  expect(/leader #/i.test(await pb.innerText('#dyn')) && (await pb.innerText('#dyn')).includes('leader #' + noB), 'B is no longer the leader');
+  return `$${before} → $${after}${hasBuy ? ', Buy Now also offered' : ''}`;
 });
 
 await step('Same email + different phone is refused; email + last 4 digits gets the same number back', async () => {
