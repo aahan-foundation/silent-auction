@@ -88,12 +88,11 @@ drop trigger if exists items_version_trg on public.items;
 create trigger items_version_trg after insert or update or delete on public.items
   for each statement execute function public.bump_items_version();
 
--- Is bidding allowed right now?
+-- Is bidding allowed right now? Always follows the open and close times.
+-- (Test mode is only a practice label: banner on every screen, test data to erase.)
 create or replace function public.bidding_open() returns boolean
 language sql stable security definer set search_path = public as $$
-  -- test mode: bidding allowed any time (bids get wiped before the real event)
-  select case when s.test_mode then true
-              else now() >= s.open_at and now() < s.close_at end
+  select now() >= s.open_at and now() < s.close_at
   from public.settings s where s.id = 1;
 $$;
 

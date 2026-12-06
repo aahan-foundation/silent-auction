@@ -60,7 +60,8 @@
       A.onChange(async (info) => {
         if (info.tick) {
           renderPhase();
-          const p = A.phase(); if (p !== lastPhase) { lastPhase = p; renderStats(); }
+          if (tab === 'settings') updateBiddingStatus();
+          const p = A.phase(); if (p !== lastPhase) { lastPhase = p; renderStats(); if (!isEditing()) renderTab(); }
           return;
         }
         if (!info.changed) return;
@@ -262,27 +263,79 @@
   // ---------- settings ----------
   const toLocalInput = (iso) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
+  // Text for the Bidding panel, e.g. "Open · closes Fri 9:30 PM (in 45:12)"
+  function biddingStatus() {
+    const st = S.settings, p = A.phase(), now = A.now();
+    const opens = Date.parse(st.open_at), closes = Date.parse(st.close_at);
+    if (p === 'before') return { key: 'before', label: 'Not open yet', text: `Opens ${A.fmtTime(st.open_at, true)} (in ${A.countdown(opens - now)}) · closes ${A.fmtTime(st.close_at, true)}` };
+    if (p === 'open') return { key: 'open', label: 'Open', text: `Closes ${A.fmtTime(st.close_at, true)} (in ${A.countdown(closes - now)})` };
+    return { key: 'closed', label: 'Closed', text: `Closed ${A.fmtTime(st.close_at, true)}` };
+  }
+  function updateBiddingStatus() {
+    const el = $('#bidStatusText'); if (!el || !S.settings) return;
+    el.textContent = biddingStatus().text;
+  }
+
+  // Ask for a new closing time: quick choices or a custom time. Resolves to a Date, or null if cancelled.
+  function chooseCloseTime(title, intro) {
+    return new Promise((resolve) => {
+      const inMin = (m) => new Date(A.now() + m * 60000);
+      sheet(`<h2>${esc(title)}</h2><p class="muted small">${intro}</p>
+        <div class="grid2" style="margin:12px 0">
+          <button class="btn btn-ghost" data-m="15">15 minutes from now</button><button class="btn btn-ghost" data-m="30">30 minutes from now</button>
+          <button class="btn btn-ghost" data-m="60">1 hour from now</button><button class="btn btn-ghost" data-m="120">2 hours from now</button>
+        </div>
+        <label class="field"><span>Or a specific closing time</span><input class="input" type="datetime-local" id="ct" value="${toLocalInput(inMin(60).toISOString())}"></label>
+        <div class="grid2"><button class="btn btn-ghost" id="no">Cancel</button><button class="btn btn-primary" id="yes">Use this time</button></div>`,
+        (ov, close) => {
+          $$('[data-m]', ov).forEach((b) => (b.onclick = () => { close(); resolve(inMin(Number(b.dataset.m))); }));
+          $('#no', ov).onclick = () => { close(); resolve(null); };
+          $('#yes', ov).onclick = () => {
+            const d = new Date($('#ct', ov).value);
+            if (isNaN(d) || d.getTime() <= A.now()) { A.toast('Pick a closing time in the future.', 'err'); return; }
+            close(); resolve(d);
+          };
+        });
+    });
+  }
+
+  async function saveSettings(patch, okMsg) {
+    const { error } = await A.sb.from('settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1);
+    if (error) { A.toast(A.errMsg(error), 'err'); return false; }
+    A.toast(okMsg, 'ok'); await A.refresh(); renderTab(); return true;
+  }
+
   function renderSettings() {
     const s = S.settings, base = A.publicUrl();
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const b = biddingStatus();
+    const pill = { before: 'chip-soon', open: 'chip-open', closed: 'chip-closed' }[b.key];
     $('#tabBody').innerHTML = `
-      <div class="section"><h3>Auction details</h3><p class="muted small">Times are in this computer's time zone (${esc(tz)}).</p>
+      <div class="section"><h3>Bidding <span class="chip ${pill}" style="vertical-align:3px;margin-left:6px">${esc(b.label)}</span></h3>
+        <p class="small" id="bidStatusText" style="margin-bottom:14px">${esc(b.text)}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${b.key === 'before' ? `<button class="btn btn-primary" id="openNow">Open bidding now</button>` : ''}
+          ${b.key === 'open' ? `<button class="btn btn-dark" id="closeNow">Close bidding now</button>
+             <button class="btn btn-ghost" id="addTime">Change closing time</button>` : ''}
+          ${b.key === 'closed' ? `<button class="btn btn-primary" id="reopen">Reopen bidding</button>` : ''}
+        </div>
+        <p class="muted small" style="margin:12px 0 0">Bidding always follows the opening and closing times below, in test mode too. These buttons just change those times for you.</p></div>
+
+      <div class="section"><h3>Times and event name</h3><p class="muted small">Times are in this computer's time zone (${esc(tz)}). Before the opening time, bidders can look at items and see "Bidding opens in…".</p>
         <form id="sf">
           <label class="field"><span>Event name</span><input class="input" name="event_name" value="${esc(s.event_name)}"></label>
           <div class="grid2">
             <label class="field"><span>Bidding opens</span><input class="input" name="open_at" type="datetime-local" value="${toLocalInput(s.open_at)}"></label>
             <label class="field"><span>Bidding closes</span><input class="input" name="close_at" type="datetime-local" value="${toLocalInput(s.close_at)}"></label>
           </div>
-          <button class="btn btn-primary">Save</button>
+          <button class="btn btn-primary">Save times</button>
         </form></div>
 
-      <div class="section"><h3>Test mode</h3>
-        <p class="muted small">In test mode anyone can bid at any time, regardless of the open and close times, and every screen shows a “TEST MODE” banner. Use it for the practice run, then erase the test data below and turn test mode off.</p>
-        <label class="switch"><input type="checkbox" id="tm" ${s.test_mode ? 'checked' : ''}> Test mode is ${s.test_mode ? '<b>ON</b>' : 'off'}</label></div>
-
-      <div class="section"><h3>Close bidding now</h3>
-        <p class="muted small">Ends bidding on all items immediately by setting the closing time to right now.</p>
-        <button class="btn btn-dark" id="closeNow" ${A.phase() === 'closed' ? 'disabled' : ''}>Close bidding now</button></div>
+      <div class="section" style="${s.test_mode ? 'border:2px solid var(--gold)' : ''}"><h3>Test mode: ${s.test_mode ? 'ON' : 'OFF'}</h3>
+        <p class="small" style="margin-bottom:12px">${s.test_mode
+          ? 'This is a <b>practice auction</b>. Every screen shows a “TEST MODE” banner, and Claude\'s automated tests may run. Bidding still follows the times above. Erase the test data before the gala.'
+          : 'This is the <b>real auction</b>. No banner is shown, and Claude\'s automated tests refuse to run.'}</p>
+        <button class="btn ${s.test_mode ? 'btn-dark' : 'btn-gold'}" id="tmBtn">${s.test_mode ? 'Turn test mode off' : 'Turn test mode on'}</button></div>
 
       <div class="section"><h3>Links</h3>
         <div class="copy"><span style="width:110px" class="small"><b>Bidders</b></span><code>${esc(base)}</code><button class="btn btn-ghost btn-sm" data-copy="${esc(base)}">Copy</button><a class="btn btn-ghost btn-sm" href="${esc(base)}" target="_blank" rel="noopener">Open</a></div>
@@ -292,7 +345,7 @@
       </div>
 
       <div class="section" style="border:2px solid var(--red-soft)"><h3 style="color:var(--red)">Erase data</h3>
-        <p class="muted small">Use after the practice run. Items stay; their bids are removed.</p>
+        <p class="muted small">Use after a test run or the practice run. Items stay; their bids are removed.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" id="wipeBids" style="color:var(--red)">Erase all bids</button>
         <button class="btn btn-danger" id="wipeAll">Erase all bids and bidders</button></div></div>`;
 
@@ -302,32 +355,58 @@
       const open = new Date(f.open_at.value), close = new Date(f.close_at.value);
       if (isNaN(open) || isNaN(close)) return A.toast('Please set both times.', 'err');
       if (close <= open) return A.toast('Closing time must be after opening time.', 'err');
-      const { error } = await A.sb.from('settings').update({ event_name: f.event_name.value.trim() || s.event_name, open_at: open.toISOString(), close_at: close.toISOString(), updated_at: new Date().toISOString() }).eq('id', 1);
-      if (error) return A.toast(A.errMsg(error), 'err');
       document.activeElement && document.activeElement.blur();
-      A.toast('Saved.', 'ok'); A.refresh();
+      await saveSettings({ event_name: f.event_name.value.trim() || s.event_name, open_at: open.toISOString(), close_at: close.toISOString() }, 'Times saved.');
     };
-    $('#tm').onchange = async (e) => {
-      const on = e.target.checked;
-      if (!on && (S.bids.size || bidders.length)) {
-        const go = await confirmBox('Turn off test mode?', `There are still <b>${S.bids.size} bids</b> and <b>${bidders.length} bidders</b>. If these are practice data, erase them first. Turn off test mode anyway?`, 'Turn off', false);
-        if (!go) { e.target.checked = true; return; }
-      }
-      const { error } = await A.sb.from('settings').update({ test_mode: on }).eq('id', 1);
-      if (error) A.toast(A.errMsg(error), 'err'); else A.toast(on ? 'Test mode on.' : 'Test mode off. Real open and close times apply.', 'ok');
-      A.refresh();
-    };
-    $('#closeNow').onclick = async () => {
-      const ok = await confirmBox('Close bidding now?', 'Bidding ends on <b>all items</b> right away and winners are final. You can reopen later by setting a new closing time.', 'Close bidding', true);
+
+    const openNow = $('#openNow');
+    if (openNow) openNow.onclick = async () => {
+      const ok = await confirmBox('Open bidding now?', `Bidding opens on <b>all items</b> right away. It will close at the closing time, ${esc(A.fmtTime(s.close_at, true))}.`, 'Open bidding', false);
       if (!ok) return;
-      const now = new Date();
-      const patch = { close_at: now.toISOString() };
-      if (new Date(s.open_at) > now) patch.open_at = new Date(now.getTime() - 60000).toISOString();
-      if (s.test_mode) patch.test_mode = false;
-      const { error } = await A.sb.from('settings').update(patch).eq('id', 1);
-      if (error) A.toast(A.errMsg(error), 'err'); else A.toast('Bidding is closed.', 'ok');
-      A.refresh();
+      const now = A.now();
+      const patch = { open_at: new Date(now - 5000).toISOString() };
+      if (Date.parse(s.close_at) <= now) {
+        const c = await chooseCloseTime('When should bidding close?', 'The saved closing time has already passed.');
+        if (!c) return;
+        patch.close_at = c.toISOString();
+      }
+      await saveSettings(patch, 'Bidding is open.');
     };
+
+    const closeNow = $('#closeNow');
+    if (closeNow) closeNow.onclick = async () => {
+      const ok = await confirmBox('Close bidding now?', 'Bidding ends on <b>all items</b> right away and current leaders win. You can reopen it afterwards if you need to.', 'Close bidding', true);
+      if (!ok) return;
+      await saveSettings({ close_at: new Date(A.now()).toISOString() }, 'Bidding is closed.');
+    };
+
+    const addTime = $('#addTime');
+    if (addTime) addTime.onclick = async () => {
+      const c = await chooseCloseTime('Change the closing time', `Bidding currently closes ${esc(A.fmtTime(s.close_at, true))}.`);
+      if (!c) return;
+      await saveSettings({ close_at: c.toISOString() }, `Bidding now closes ${A.fmtTime(c.toISOString(), true)}.`);
+    };
+
+    const reopen = $('#reopen');
+    if (reopen) reopen.onclick = async () => {
+      const c = await chooseCloseTime('Reopen bidding', 'Bidding opens again right away. Bids and leaders are kept. When should it close?');
+      if (!c) return;
+      const patch = { close_at: c.toISOString() };
+      if (Date.parse(s.open_at) > A.now()) patch.open_at = new Date(A.now() - 5000).toISOString();
+      await saveSettings(patch, `Bidding is open again until ${A.fmtTime(c.toISOString(), true)}.`);
+    };
+
+    $('#tmBtn').onclick = async () => {
+      const on = !s.test_mode;
+      let ok;
+      if (on) ok = await confirmBox('Turn test mode on?', 'Every screen will show a “TEST MODE” banner, and Claude\'s automated tests may run. Bidding still follows the opening and closing times.', 'Turn on', false);
+      else ok = await confirmBox('Turn test mode off?', (S.bids.size || bidders.length)
+        ? `There are still <b>${S.bids.size} bids</b> and <b>${bidders.length} bidders</b>. If they're practice data, erase them first (Erase data, below). Turn test mode off anyway?`
+        : 'The banner disappears and this becomes the real auction. Claude\'s automated tests will refuse to run.', 'Turn off', !!(S.bids.size || bidders.length));
+      if (!ok) return;
+      await saveSettings({ test_mode: on }, on ? 'Test mode is on.' : 'Test mode is off. This is the real auction.');
+    };
+
     const wipe = async (all) => {
       const ok = await confirmBox(all ? 'Erase all bids and bidders?' : 'Erase all bids?',
         all ? 'Every bid and every bidder (names, emails, numbers) will be permanently deleted. Bidders will need to join again. Items are kept.' : 'Every bid will be permanently deleted. Bidders keep their numbers. Items are kept.',
@@ -339,7 +418,7 @@
     };
     $('#wipeBids').onclick = () => wipe(false);
     $('#wipeAll').onclick = () => wipe(true);
-    $$('[data-copy]').forEach((b) => (b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy).then(() => A.toast('Copied.', 'ok')); }));
+    $$('[data-copy]').forEach((btn) => (btn.onclick = () => { navigator.clipboard.writeText(btn.dataset.copy).then(() => A.toast('Copied.', 'ok')); }));
     const qr = qrcode(0, 'M'); qr.addData(base); qr.make();
     $('#qr').innerHTML = qr.createImgTag(4, 8);
     $('#dlqr').onclick = (e) => {

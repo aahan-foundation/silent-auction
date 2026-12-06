@@ -1,7 +1,7 @@
 // Live bidder tests for the silent auction.
 // Acts ONLY as ordinary bidders through the public pages (and the public API with the
 // publishable key). Never signs in as admin, never opens the Supabase dashboard.
-// Refuses to run unless the auction is in TEST MODE.
+// Refuses to run unless the auction is in TEST MODE and bidding is open (between the open and close times).
 //
 //   npm run test:live                      (tests https://aahan-foundation.github.io/silent-auction/)
 //   SITE_URL=https://…/ npm run test:live  (another address)
@@ -67,8 +67,16 @@ const poll0 = await api('/rest/v1/rpc/poll', { p_since: 0 });
 if (poll0.status !== 200) { console.log(`⛔ Can't reach the auction database (status ${poll0.status}). Stopping.`); process.exit(2); }
 if (!poll0.data.settings.test_mode) {
   console.log('⛔ TEST MODE IS OFF. The auction may have real bidders, so these tests will not run.');
-  console.log('   Turn test mode on in the admin panel first (Settings & links → Test mode).');
+  console.log('   Turn test mode on in the admin panel first (Settings & links → Turn test mode on).');
   process.exit(2);
+}
+{
+  const now = Date.parse(poll0.data.now), st = poll0.data.settings;
+  if (!(now >= Date.parse(st.open_at) && now < Date.parse(st.close_at))) {
+    console.log('⛔ BIDDING IS NOT OPEN right now, so bids would be refused.');
+    console.log(`   Opens ${st.open_at}, closes ${st.close_at}. In the admin panel: Settings & links → Bidding → Open bidding now (or Reopen bidding).`);
+    process.exit(2);
+  }
 }
 const itemsRes = await api('/rest/v1/items?select=*&active=eq.true&order=item_no.asc');
 const items = itemsRes.data || [];
@@ -78,7 +86,7 @@ const topOf = (id) => bidsAll.filter((b) => b.item_id === id).sort((a, b) => b.a
 const bidItem = items.find((i) => !soldIds.has(i.id));
 const buyItem = items.find((i) => i !== bidItem && i.buy_now && !soldIds.has(i.id) && (!topOf(i.id) || topOf(i.id).amount < i.buy_now));
 
-console.log(`\nLive bidder tests → ${SITE}\nTest mode is ON. ${items.length} visible item(s).\n`);
+console.log(`\nLive bidder tests → ${SITE}\nTest mode is ON and bidding is open. ${items.length} visible item(s).\n`);
 if (!bidItem) { console.log('⛔ Add at least 2 items in the admin panel (one with a Buy Now price), then run again.'); process.exit(2); }
 
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -222,18 +230,35 @@ await step('Winners page loads', async () => {
   await shot(pa, '08-winners', true);
 });
 
-await step('Stage screen loads with all items, countdown and QR code', async () => {
+await step('Stage screen (monitor): logo, countdown, 4 cards per row', async () => {
   const ps = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); watch(ps, 'Stage');
   await ps.goto(SITE + 'stage.html', { waitUntil: 'networkidle' });
   await ps.waitForSelector('.tile', { timeout: 20000 });
   await ps.waitForTimeout(1500);
   const tiles = await ps.locator('.tile').count();
-  const qr = await ps.locator('#qrbox img').count();
-  expect(qr === 1, 'no QR code');
-  if (buyItem) expect(await ps.locator('.tile.sold').count() >= 1, 'sold item not marked SOLD');
+  const cols = await ps.evaluate(() => getComputedStyle(document.querySelector('#grid')).gridTemplateColumns.split(' ').length);
+  expect(cols === 4, `${cols} cards per row, expected 4`);
+  expect(await ps.evaluate(() => { const i = document.querySelector('.hdr .logo'); return !!i && i.complete && i.naturalWidth > 0; }), 'logo did not load');
+  expect(/closes in|opens in|closed/i.test(await ps.innerText('#clock')), 'no countdown');
+  expect(await ps.locator('.backbtn').isHidden(), 'back button showing on the monitor');
+  if (buyItem && tiles >= items.indexOf(buyItem) + 1) expect(await ps.locator('.tile.sold').count() >= 1, 'sold item not marked SOLD');
   await shot(ps, '09-stage');
   await ps.context().close();
-  return `${tiles} tiles`;
+  return `${tiles} cards on this page`;
+});
+
+await step('Live board tab on a phone opens the board, and Back returns to bidding', async () => {
+  await pa.goto(SITE + '#/'); await pa.waitForSelector('.row', { timeout: 15000 });
+  await pa.click('.tabs a[data-tab=board]');
+  await pa.waitForSelector('.tile', { timeout: 20000 });
+  expect(/stage\.html\?from=app/.test(pa.url()), `went to ${pa.url()}`);
+  const over = await pa.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(over <= 1, `live board is ${over}px too wide for the phone`);
+  expect(await pa.locator('.tile').count() === items.length, 'not every item is listed on the phone board');
+  await shot(pa, '09b-live-board-phone', true);
+  await pa.click('.backbtn');
+  await pa.waitForSelector('.row', { timeout: 15000 });
+  return 'there and back';
 });
 
 for (const [label, vp] of [['iPhone SE 375×667', { width: 375, height: 667 }], ['iPhone 15 Pro Max 430×932', { width: 430, height: 932 }], ['Android 412×915', { width: 412, height: 915 }]]) {

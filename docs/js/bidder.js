@@ -373,7 +373,7 @@
         <div class="row-foot"><div class="row-price"><small>${L.count ? (L.sold ? 'Sold · Buy Now' : 'Winning bid') : 'No bids'}</small><b class="num">${L.count ? money(L.current) : '—'}</b></div>
         <div class="row-chips">${L.count ? `<span class="chip ${mine ? 'chip-win' : 'chip-sold'}">${mine ? 'You!' : 'Bidder #' + esc(L.leader)}</span>` : ''}</div></div></div></a>`;
     }).join('');
-    view.innerHTML = `${closed ? '' : `<div class="alert alert-gold">Final winners appear here when bidding closes${S.settings.test_mode ? '' : ' at ' + esc(A.fmtTime(S.settings.close_at, true))}. Items sold with Buy Now are shown below.</div>`}
+    view.innerHTML = `${closed ? '' : `<div class="alert alert-gold">Final winners appear here when bidding closes at ${esc(A.fmtTime(S.settings.close_at, true))}. Items sold with Buy Now are shown below.</div>`}
       <div class="list">${rows || `<div class="empty">${closed ? 'No items.' : 'Nothing sold yet.'}</div>`}</div>`;
   }
 
