@@ -35,7 +35,16 @@
   th { background: #FBFAF7; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   tr:last-child td { border-bottom: 0; }
   td.r, th.r { text-align: right; }
-  .tthumb { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; background: #EEE9DF; }
+  td.thc { width: 70px; min-width: 70px; }
+  .tthumb { display: block; width: 56px; height: 56px; min-width: 56px; max-width: none; flex: none; object-fit: cover; border-radius: 10px; background: #EEE9DF; }
+  .dots { width: 36px; height: 34px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font-size: 20px; line-height: 1; color: #4b4339; cursor: pointer; padding: 0; }
+  .dots:hover, .dots.on { border-color: var(--orange); color: var(--orange); background: #FFF5EC; }
+  .imenu { position: fixed; z-index: 60; width: 190px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(60,40,10,.16); padding: 6px; }
+  .imenu button { display: flex; gap: 10px; align-items: center; width: 100%; padding: 9px 12px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 14px; color: inherit; text-align: left; cursor: pointer; }
+  .imenu button:hover, .imenu button:focus-visible { background: #FFF5EC; outline: none; }
+  .imenu .i { width: 18px; text-align: center; color: #8a8076; }
+  .imenu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+  .imenu .del, .imenu .del .i { color: var(--red); }
   .tw { overflow-x: auto; border-radius: 12px; }
   .inactive td { opacity: .5; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

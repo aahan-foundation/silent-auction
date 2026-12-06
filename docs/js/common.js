@@ -14,6 +14,13 @@
   A.esc = (s) =>
     String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // The Item ID bidders see (e.g. KR-482). Falls back to the order number until the database has IDs.
+  // null when the amount fits the steps, otherwise [lower, higher] allowed amounts around it.
+  A.offStep = (item, amount) => {
+    const st = Number(item.starting_bid), inc = Number(item.min_increment);
+    if (!(inc > 0) || (amount - st) % inc === 0) return null;
+    const low = st + Math.floor((amount - st) / inc) * inc;
+    return [low, low + inc];
+  };
   A.code = (item) => (item && item.item_code) || (item ? '#' + item.item_no : '');
   A.money = (n) => (n == null ? '—' : '$' + Number(n).toLocaleString('en-US'));
   A.$ = (sel, root) => (root || document).querySelector(sel);
@@ -83,7 +90,10 @@
     const top = list[0];
     const sold = list.some((b) => b.is_buy_now);
     const current = top ? top.amount : null;
-    const minNext = current == null ? item.starting_bid : current + item.min_increment;
+    let minNext = current == null ? item.starting_bid : current + item.min_increment;
+    // Bids go up in steps of the minimum increment, counted from the starting bid.
+    const st = Number(item.starting_bid), inc = Number(item.min_increment);
+    if (inc > 0 && minNext > st) minNext = st + Math.ceil((minNext - st) / inc) * inc;
     const buyNowAvail = !sold && item.buy_now != null && (current == null || current < item.buy_now);
     return { bids: list, current, leader: top ? top.bidder_no : null, count: list.length, sold, minNext, buyNowAvail };
   };
