@@ -5,12 +5,14 @@
   $('#logo').innerHTML = A.logoHtml();
   if (!A.configured) { app.innerHTML = A.notConfiguredHtml; return; }
 
+  const TABS = ['items', 'settings', 'bids', 'checkout'];
   let tab = 'items', bidders = [], started = false, bidFilter = '', bidderSearch = '';
+  try { const t = localStorage.getItem('aahan-admin-tab'); if (TABS.includes(t)) tab = t; } catch (e) {}
 
   // ---------- auth ----------
   async function boot() {
     const { data: { session } } = await A.sb.auth.getSession();
-    if (!session) return showLogin();
+    if (!session) { $('#logout').classList.add('hidden'); return showLogin(); }
     const { data: ok } = await A.sb.rpc('is_admin');
     if (!ok) {
       await A.sb.auth.signOut();
@@ -22,6 +24,9 @@
   }
 
   function showLogin(msg) {
+    document.documentElement.classList.remove('noauth');
+    $('#phasePill').classList.add('wait');
+    $('#logout').classList.add('hidden');
     app.innerHTML = `<div class="login card pad">
       <h2 style="margin-top:0">Admin sign in</h2>
       <form id="lf">
@@ -48,11 +53,18 @@
   }
 
   async function startAdmin() {
-    app.innerHTML = `<nav class="atabs"><div>
-        <button data-t="items">Items</button><button data-t="settings">Settings &amp; Links</button>
-        <button data-t="bids">Bids</button><button data-t="checkout">Bidders &amp; Checkout</button>
-      </div></nav><main><div class="stats" id="stats"></div><div id="tabBody"></div></main>`;
-    $$('nav.atabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; renderTab(); }));
+    document.documentElement.classList.remove('noauth');
+    if (!$('nav.atabs')) {  // after signing in on this page: build the same shell the page starts with
+      app.innerHTML = `<nav class="atabs"><div>
+          <button data-t="items">Items</button><button data-t="settings">Settings &amp; Links</button>
+          <button data-t="bids">Bids</button><button data-t="checkout">Bidders &amp; Checkout</button>
+        </div></nav><main><div class="stats" id="stats"></div><div id="tabBody"><div class="spinner"></div></div></main>`;
+    }
+    $$('nav.atabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    $$('nav.atabs button').forEach((b) => (b.onclick = () => {
+      tab = b.dataset.t; try { localStorage.setItem('aahan-admin-tab', tab); } catch (e) {}
+      renderTab();
+    }));
     await loadBidders();
     if (!started) {
       started = true;
@@ -78,7 +90,7 @@
   const isEditing = () => !!document.querySelector('.overlay, .imenu') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && tab === 'settings');
 
   function renderPhase() {
-    const pill = $('#phasePill'); pill.classList.remove('hidden');
+    const pill = $('#phasePill'); pill.classList.remove('wait');
     pill.textContent = A.phaseText();
     pill.classList.toggle('open', A.phase() === 'open');
   }

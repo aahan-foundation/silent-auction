@@ -30,6 +30,12 @@
   .stat { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; }
   .stat small { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
   .stat b { display: block; font-size: 26px; margin-top: 2px; }
+  /* Loading placeholder: same size as the real cards, so nothing moves when data arrives. */
+  .stat.skel small, .stat.skel b { color: transparent; background: #F1ECE4; border-radius: 6px; }
+  .stat.skel small { display: inline-block; width: 60px; }
+  .stat.skel b { width: 70px; }
+  .phase-pill.wait { visibility: hidden; }
+  html.noauth nav.atabs, html.noauth #stats { display: none; }
   .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
   .toolbar .input { max-width: 320px; min-height: 42px; padding: 9px 12px; font-size: 15px; }
   .toolbar .sp { flex: 1; }
@@ -82,11 +88,31 @@
 <body>
 <header class="top"><div class="top-row">
   <span id="logo"></span><b style="border-left:1.5px solid var(--line);padding-left:12px">Auction Admin</b><span class="sp"></span>
-  <span class="phase-pill hidden" id="phasePill"></span>
-  <button class="btn btn-ghost btn-sm hidden" id="logout">Sign out</button>
+  <span class="phase-pill wait" id="phasePill">Bidding closes in 0d 00h 00m</span>
+  <button class="btn btn-ghost btn-sm" id="logout">Sign out</button>
 </div></header>
 
-<div id="app"><div class="spinner"></div></div>
+<div id="app"><nav class="atabs"><div>
+    <button data-t="items">Items</button><button data-t="settings">Settings &amp; Links</button>
+    <button data-t="bids">Bids</button><button data-t="checkout">Bidders &amp; Checkout</button>
+  </div></nav><main><div class="stats" id="stats">
+    <div class="stat skel"><small>Items</small><b class="num">0</b></div><div class="stat skel"><small>Bidders</small><b class="num">0</b></div>
+    <div class="stat skel"><small>Bids</small><b class="num">0</b></div><div class="stat skel"><small>Total</small><b class="num">$0</b></div>
+  </div><div id="tabBody"><div class="spinner"></div></div></main></div>
+<script>
+  /* Paint the header and tabs right away (before anything loads): underline the tab you were on,
+     and hide the tabs and Sign out if nobody is signed in on this browser. */
+  (function () {
+    var t = 'items', signed = false;
+    try {
+      t = localStorage.getItem('aahan-admin-tab') || 'items';
+      signed = !!localStorage.getItem('aahan-auction-admin');
+    } catch (e) {}
+    if (!signed) { document.documentElement.classList.add('noauth'); document.getElementById('logout').classList.add('hidden'); }
+    var b = document.querySelector('nav.atabs button[data-t="' + t + '"]') || document.querySelector('nav.atabs button');
+    b.classList.add('on');
+  })();
+</script>
 
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
