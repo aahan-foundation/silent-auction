@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141414">
-<title>Live Auction · Live board</title>
+<title>Silent Auction · Stage</title>
+<script>try{var n=localStorage.getItem('aahan-event-name');if(n)document.title=n+' · Stage';}catch(e){}</script>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,6 +27,8 @@
   .hdr .logo { height: calc(7.6 * var(--hu)); width: auto; flex: none; }
   .ev { flex: 1; min-width: 0; border-left: calc(0.2 * var(--hu)) solid rgba(255,255,255,.14); padding-left: calc(2.4 * var(--hu)); }
   .ev b { display: block; font-size: calc(3 * var(--hu)); font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev b.fadein { animation: evfade .4s ease-out; }
+  @keyframes evfade { from { opacity: 0; } to { opacity: 1; } }
   .ev span { display: block; font-size: calc(1.8 * var(--hu)); color: var(--orange); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .total { text-align: right; flex: none; white-space: nowrap; padding-right: calc(2.4 * var(--hu)); margin-right: calc(0.4 * var(--hu)); border-right: calc(0.2 * var(--hu)) solid rgba(255,255,255,.14); }
   .total small { display: block; font-size: calc(1.7 * var(--hu)); text-transform: uppercase; letter-spacing: .12em; color: var(--s-dim); font-weight: 700; }
@@ -150,7 +153,8 @@
   <button class="btn btn-gold btn-sm" id="fs">Full screen</button>
   <header class="hdr">
     <img class="logo" src="img/logo-dark.png" alt="Aahan Foundation">
-    <div class="ev"><b id="evName">Aahan Foundation Annual Gala 2026 Auction</b><span>Live silent auction</span></div>
+    <div class="ev"><b id="evName">&nbsp;</b><span>Live silent auction</span></div>
+    <script>try{var n=localStorage.getItem('aahan-event-name');if(n)document.getElementById('evName').textContent=n;}catch(e){}</script>
     <div class="total"><small>Total Raised</small><b id="totalVal">$0</b></div>
     <div class="clock" id="clock"><small id="clockLbl"></small><b id="clockVal">—</b></div>
   </header>
@@ -253,7 +257,9 @@
 
   function renderClock() {
     const s = S.settings; if (!s) return;
-    $('#evName').textContent = s.event_name;
+    const ev = $('#evName');
+    if (ev.textContent !== s.event_name) { ev.textContent = s.event_name; ev.classList.remove('fadein'); void ev.offsetWidth; ev.classList.add('fadein'); }
+    if (document.title !== s.event_name + ' · Stage') document.title = s.event_name + ' · Stage';
     $('#testbar').classList.toggle('hidden', !s.test_mode);
     const p = A.phase(), now = A.now(), c = $('#clock');
     c.className = 'clock';

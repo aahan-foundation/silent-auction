@@ -193,9 +193,7 @@ begin
   if it.sold_buy_now then
     raise exception 'Sorry, this item was just sold with Buy Now.' using errcode = 'P0001';
   end if;
-  if it.leader_no = b.bidder_no then
-    raise exception 'You are already the highest bidder on this item.' using errcode = 'P0001';
-  end if;
+  -- The current leader may raise their own bid (at least one step higher, like anyone else).
 
   v_min := case when it.current_bid is null then it.starting_bid else it.current_bid + it.min_increment end;
   -- Bids go up in steps of the minimum increment, counted from the starting bid.

@@ -30,4 +30,4 @@ A short-term silent auction website. Static pages in `docs/` (published by GitHu
 - `supabase/schema.sql`: tables, row-level security, bidding functions (safe to re-run); `add-admin.sql`; `check.sql` (read-only); `updates/` numbered SQL updates the owner runs once
 - Bidding always follows the open and close times; test mode is only a practice label (banner, tests allowed)
 - Items have an `item_no` (order only, set by drag/arrows in admin via `admin_reorder`) and an automatic, never-changing `item_code` like `CD-234` that bidders and the stage see
-- Bids go up in steps of `min_increment` counted from `starting_bid` (enforced in `place_bid` and in `A.live().minNext` / `A.offStep`); Buy Now is the exact Buy Now price
+- Bids go up in steps of `min_increment` counted from `starting_bid` (enforced in `place_bid` and in `A.live().minNext` / `A.offStep`); Buy Now is the exact Buy Now price; the current leader may raise their own bid (one step or more) or use Buy Now

@@ -146,6 +146,7 @@
       const rtt = Date.now() - t0;
       S.offset = Date.parse(data.now) - (t0 + rtt / 2);
       S.settings = data.settings;
+      try { if (data.settings.event_name) localStorage.setItem('aahan-event-name', data.settings.event_name); } catch (e) {}
       if (S.version !== data.settings.items_version) {
         S.version = data.settings.items_version;
         await fetchItems();
