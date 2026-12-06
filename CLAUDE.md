@@ -11,7 +11,7 @@ A short-term silent auction website. Static pages in `docs/` (published by GitHu
 
 1. **Keyword rule.** Don't build or change anything unless the owner's message says **BUILD** or **UPDATE**. Questions and discussion get answers only.
 2. **Supabase is LIVE. Claude never touches it directly.** Never open or sign in to the Supabase dashboard, never run SQL against it, never install a Supabase plugin or CLI, and never ask for or accept a secret key (`sb_secret_…` or `service_role`). The only Supabase values Claude may see are the public Project URL and publishable key in `docs/config.js`. If a change needs the database changed, write the SQL into a new file in `supabase/` and give the owner click-by-click steps to run it.
-3. **Live tests act only as bidders.** Only `npm run test:live`, which uses the public pages. It refuses to run unless the auction is in test mode. Never weaken or bypass that check, and never sign in to the admin panel. After a test run, remind the owner to erase test data (admin → Settings & links → Erase all bids and bidders).
+3. **Live tests act only as bidders.** Only `npm run test:live`, which uses the public pages. It refuses to run unless the auction is in test mode and bidding is open (the owner opens it in the admin panel). Never weaken or bypass that check, and never sign in to the admin panel. After a test run, remind the owner to erase test data (admin → Settings & links → Erase all bids and bidders).
 4. **Changes go through a branch.** After the first publish, never push to `main`. For each UPDATE: create a branch `change/<short-name>`, make the change, run `node --check` on every changed `.js` file, show the diff, then ask before pushing the branch. The owner opens a pull request on GitHub and merges it to publish.
 5. **Code freeze** after the friends' practice run (Dec 12–14): only fixes the owner explicitly asks for with UPDATE.
 6. **Before any push**, run `cc-check` (account check). If it ends with STOP or fails, stop and tell the owner. Never work around `cc-guard`.
@@ -21,9 +21,10 @@ A short-term silent auction website. Static pages in `docs/` (published by GitHu
 ## Layout
 
 - `docs/index.html` + `docs/js/bidder.js`: bidder app (mobile-first)
-- `docs/stage.html`: stage dashboard (dark theme)
+- `docs/stage.html`: stage dashboard / live board (dark theme; 4 fixed-height cards per row with page flips on a monitor, a scrolling list on phones; `?from=app` adds a Back button)
 - `docs/admin.html` + `docs/js/admin.js`: admin panel (Supabase email/password login, only emails in `public.admins`)
 - `docs/js/common.js`: data layer (polls every 3 s; stage/admin also use realtime)
 - `docs/print.html`: printable QR table cards
 - `docs/config.js`: public Supabase URL + publishable key, written by `scripts/set-config.sh`
-- `supabase/schema.sql`: tables, row-level security, bidding functions (safe to re-run); `add-admin.sql`; `check.sql` (read-only)
+- `supabase/schema.sql`: tables, row-level security, bidding functions (safe to re-run); `add-admin.sql`; `check.sql` (read-only); `updates/` numbered SQL updates the owner runs once
+- Bidding always follows the open and close times; test mode is only a practice label (banner, tests allowed)

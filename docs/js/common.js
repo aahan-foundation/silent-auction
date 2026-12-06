@@ -46,7 +46,7 @@
     if (!s) return 'loading';
     const now = A.now();
     const open = Date.parse(s.open_at), close = Date.parse(s.close_at);
-    if (s.test_mode) return 'open';
+    // Bidding always follows the open and close times. Test mode is only a practice label.
     if (now < open) return 'before';
     if (now < close) return 'open';
     return 'closed';
@@ -70,7 +70,6 @@
   A.phaseText = () => {
     const s = S.settings; if (!s) return '';
     const p = A.phase(), now = A.now();
-    if (s.test_mode) return 'Bidding is open (test mode)';
     if (p === 'before') return `Bidding opens in ${A.countdown(Date.parse(s.open_at) - now)}`;
     if (p === 'open') return `Bidding closes in ${A.countdown(Date.parse(s.close_at) - now)}`;
     return 'Bidding has closed';
