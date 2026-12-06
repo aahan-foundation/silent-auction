@@ -180,10 +180,10 @@
         <div class="quick">${quick.map((v) => `<button type="button" data-v="${v}" class="${v === bidAmount ? 'sel' : ''}">${money(v)}</button>`).join('')}</div>
         <div class="amount">
           <button class="step" type="button" id="minus" aria-label="Lower by ${inc}">−</button>
-          <div class="dollar"><input class="input num" id="amt" type="number" inputmode="numeric" pattern="[0-9]*" min="${L.minNext}" step="1" value="${bidAmount}" aria-label="Your bid in dollars"></div>
+          <div class="dollar"><input class="input num" id="amt" type="number" inputmode="numeric" pattern="[0-9]*" min="${L.minNext}" step="${inc}" value="${bidAmount}" aria-label="Your bid in dollars"></div>
           <button class="step" type="button" id="plus" aria-label="Raise by ${inc}">+</button>
         </div>
-        <div class="tiny muted" style="text-align:center;margin:-2px 0 10px">Minimum bid ${money(L.minNext)} · goes up by ${money(inc)}</div>
+        <div class="tiny muted" style="text-align:center;margin:-2px 0 10px">Minimum bid ${money(L.minNext)} · bids go up in ${money(inc)} steps</div>
         <button class="btn btn-primary btn-block" id="placeBid">Place bid</button>
         ${L.buyNowAvail ? `<div class="or">or</div><button class="btn btn-gold btn-block" id="buyNow">Buy now for ${money(item.buy_now)}</button>` : ''}`;
     }
@@ -209,8 +209,12 @@
     const sync = () => A.$$('.quick button').forEach((b) => b.classList.toggle('sel', Number(b.dataset.v) === bidAmount));
     A.$$('.quick button').forEach((b) => (b.onclick = () => { bidAmount = Number(b.dataset.v); amt.value = bidAmount; sync(); }));
     amt.oninput = () => { bidAmount = Math.floor(Number(amt.value) || 0); sync(); };
-    $('#minus').onclick = () => { const L = A.live(item); bidAmount = Math.max(L.minNext, (Number(amt.value) || L.minNext) - item.min_increment); amt.value = bidAmount; sync(); };
-    $('#plus').onclick = () => { const L = A.live(item); bidAmount = Math.max(L.minNext, (Number(amt.value) || L.minNext) + item.min_increment); amt.value = bidAmount; sync(); };
+    const step = (dir) => {
+      const L = A.live(item); const v = Number(amt.value) || L.minNext; const off = A.offStep(item, v);
+      bidAmount = Math.max(L.minNext, off ? off[dir > 0 ? 1 : 0] : v + dir * item.min_increment); amt.value = bidAmount; sync();
+    };
+    $('#minus').onclick = () => step(-1);
+    $('#plus').onclick = () => step(1);
     $('#placeBid').onclick = () => confirmBid(item);
     const bn = $('#buyNow'); if (bn) bn.onclick = () => confirmBuyNow(item);
   }
@@ -234,6 +238,8 @@
       const L = A.live(item);
       const amount = Math.floor(Number($('#amt') && $('#amt').value) || 0);
       if (!amount || amount < L.minNext) { A.toast(`The lowest bid you can place is ${money(L.minNext)}.`, 'err'); return; }
+      const off = A.offStep(item, amount);
+      if (off) { A.toast(`Bids go up in ${money(item.min_increment)} steps. Try ${money(Math.max(off[0], L.minNext))} or ${money(Math.max(off[1], L.minNext + item.min_increment))}.`, 'err'); return; }
       const big = amount >= L.minNext * 3 && amount - L.minNext >= 200;
       sheet(`<h2>Confirm your bid</h2>
         <p class="muted" style="margin:0 0 14px">${esc(A.code(item))} · ${esc(item.title)}</p>
@@ -405,7 +411,7 @@
     }).join('');
     const recent = Array.from(S.bids.values()).sort((a, b) => b.id - a.id).slice(0, 10).map((b) => {
       const it = S.itemsById.get(b.item_id);
-      return `<div class="f"><span><b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'on'} ${esc(it ? A.code(it) + ' ' + it.title : '')}</span><span class="num">${money(b.amount)} · ${esc(A.fmtTime(b.created_at))}</span></div>`;
+      return `<div class="f"><span><b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'on'} ${esc(it ? `${it.title} (${A.code(it)})` : '')}</span><span class="num">${money(b.amount)} · ${esc(A.fmtTime(b.created_at))}</span></div>`;
     }).join('');
     $('#view').innerHTML = `<div class="total-card"><small>Total Raised</small><b>${money(total)}</b></div>
       <div class="list">${cards || '<div class="empty">Items will appear here soon.</div>'}</div>

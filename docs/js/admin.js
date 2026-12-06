@@ -49,8 +49,8 @@
 
   async function startAdmin() {
     app.innerHTML = `<nav class="atabs"><div>
-        <button data-t="items">Items</button><button data-t="settings">Settings &amp; links</button>
-        <button data-t="bids">Bids</button><button data-t="checkout">Bidders &amp; checkout</button>
+        <button data-t="items">Items</button><button data-t="settings">Settings &amp; Links</button>
+        <button data-t="bids">Bids</button><button data-t="checkout">Bidders &amp; Checkout</button>
       </div></nav><main><div class="stats" id="stats"></div><div id="tabBody"></div></main>`;
     $$('nav.atabs button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; renderTab(); }));
     await loadBidders();
@@ -75,7 +75,7 @@
     renderStats(); renderTab();
   }
 
-  const isEditing = () => !!document.querySelector('.overlay') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && tab === 'settings');
+  const isEditing = () => !!document.querySelector('.overlay, .imenu') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && tab === 'settings');
 
   function renderPhase() {
     const pill = $('#phasePill'); pill.classList.remove('hidden');
@@ -130,7 +130,45 @@
   }
 
   // ---------- items ----------
+  let menuEl = null;
+  function closeItemMenu() {
+    if (!menuEl) return;
+    menuEl.remove(); menuEl = null;
+    $$('.dots.on').forEach((d) => d.classList.remove('on'));
+    document.removeEventListener('click', closeItemMenu); document.removeEventListener('keydown', menuKey); window.removeEventListener('scroll', closeItemMenu, true); window.removeEventListener('resize', closeItemMenu);
+  }
+  function menuKey(e) { if (e.key === 'Escape') closeItemMenu(); }
+  function openItemMenu(btn, item) {
+    const was = menuEl && menuEl.dataset.id === String(item.id);
+    closeItemMenu();
+    if (was || !item) return;
+    const n = A.live(item).count;
+    menuEl = document.createElement('div');
+    menuEl.className = 'imenu'; menuEl.dataset.id = item.id; menuEl.setAttribute('role', 'menu');
+    menuEl.innerHTML = `<button role="menuitem" data-a="edit"><span class="i">✎</span>Edit</button>
+      <button role="menuitem" data-a="copy"><span class="i">⧉</span>Copy as new item</button>
+      <button role="menuitem" data-a="hist"><span class="i">↺</span>Bid history (${n})</button>
+      <hr><button role="menuitem" data-a="del" class="del"><span class="i">🗑</span>Delete…</button>`;
+    document.body.appendChild(menuEl);
+    btn.classList.add('on');
+    const r = btn.getBoundingClientRect(), mh = menuEl.offsetHeight, mw = menuEl.offsetWidth;
+    const top = r.bottom + 6 + mh > window.innerHeight ? Math.max(8, r.top - 6 - mh) : r.bottom + 6;
+    menuEl.style.top = top + 'px'; menuEl.style.left = Math.max(8, r.right - mw) + 'px';
+    menuEl.onclick = (e) => {
+      e.stopPropagation();
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      closeItemMenu();
+      if (a.dataset.a === 'edit') editItem(item);
+      else if (a.dataset.a === 'copy') editItem(null, { copyFrom: item });
+      else if (a.dataset.a === 'hist') showHistory(item);
+      else if (a.dataset.a === 'del') deleteItem(item);
+    };
+    setTimeout(() => { document.addEventListener('click', closeItemMenu); document.addEventListener('keydown', menuKey); window.addEventListener('scroll', closeItemMenu, true); window.addEventListener('resize', closeItemMenu); }, 0);
+    const first = menuEl.querySelector('button'); if (first) first.focus();
+  }
+
   function renderItems() {
+    closeItemMenu();
     const items = S.items;
     $('#tabBody').innerHTML = `
       <div class="toolbar"><button class="btn btn-primary" id="add">+ Add item</button><span class="sp"></span>
@@ -142,20 +180,17 @@
           <td class="drag" draggable="true" title="Drag to move">⠿</td>
           <td class="num" style="white-space:nowrap"><b>${esc(i.item_no)}</b>
             <button class="arrow" data-up="${i.id}" ${k === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="arrow" data-down="${i.id}" ${k === items.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button></td>
-          <td>${i.images && i.images[0] ? `<img class="tthumb" src="${esc(i.images[0])}" alt="">` : '<div class="tthumb"></div>'}</td>
+          <td class="thc">${i.images && i.images[0] ? `<img class="tthumb" src="${esc(i.images[0])}" alt="">` : '<div class="tthumb"></div>'}</td>
           <td><span class="code">${esc(i.item_code || '—')}</span></td>
           <td><b>${esc(i.title)}</b>${i.donor ? `<div class="muted small">${esc(i.donor)}</div>` : ''}</td>
           <td class="r num">${money(i.starting_bid)}</td><td class="r num">${money(i.min_increment)}</td><td class="r num">${i.buy_now ? money(i.buy_now) : '—'}</td>
           <td class="r num"><b>${L.current != null ? money(L.current) : '—'}</b>${L.leader ? `<div class="muted small">#${esc(L.leader)}</div>` : ''}</td>
           <td class="r num">${L.count}</td>
           <td>${i.active ? `<span class="chip chip-${st.key}">${esc(st.label)}</span>` : '<span class="chip chip-closed">Hidden</span>'}</td>
-          <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button> <button class="btn btn-ghost btn-sm" data-copyitem="${i.id}">Copy</button> <button class="btn btn-ghost btn-sm" data-hist="${i.id}">History</button> <button class="btn btn-ghost btn-sm" data-del="${i.id}" style="color:var(--red)">Delete</button></td></tr>`;
+          <td class="r"><button class="dots" data-more="${i.id}" aria-label="More actions for ${esc(i.title)}" aria-haspopup="menu">⋯</button></td></tr>`;
       }).join('') || `<tr><td colspan="12" class="muted" style="text-align:center;padding:30px">No items yet. Click “Add item”.</td></tr>`}</tbody></table></div>`;
     $('#add').onclick = () => editItem(null);
-    $$('[data-edit]').forEach((b) => (b.onclick = () => editItem(S.itemsById.get(Number(b.dataset.edit)))));
-    $$('[data-del]').forEach((b) => (b.onclick = () => deleteItem(S.itemsById.get(Number(b.dataset.del)))));
-    $$('[data-copyitem]').forEach((b) => (b.onclick = () => editItem(null, { copyFrom: S.itemsById.get(Number(b.dataset.copyitem)) })));
-    $$('[data-hist]').forEach((b) => (b.onclick = () => showHistory(S.itemsById.get(Number(b.dataset.hist)))));
+    $$('[data-more]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openItemMenu(b, S.itemsById.get(Number(b.dataset.more))); }));
     const ids = () => S.items.map((i) => i.id);
     const move = (id, delta) => {
       const order = ids(), k = order.indexOf(id), j = k + delta;
@@ -190,14 +225,8 @@
   }
 
   // Save a new order; item numbers become 1, 2, 3... (Item IDs never change).
-  let orderConfirmed = false;
   async function saveOrder(order) {
     if (order.join(',') === S.items.map((i) => i.id).join(',')) return renderItems();
-    if (A.phase() !== 'before' && !orderConfirmed) {
-      const ok = await confirmBox('Change the order?', 'Bidding has already opened. Phones and the stage will show items in the new order. Item IDs stay the same.', 'Change order', false);
-      if (!ok) return renderItems();
-      orderConfirmed = true;
-    }
     const { error } = await A.sb.rpc('admin_reorder', { p_ids: order });
     if (error) { A.toast(A.errMsg(error), 'err'); return renderItems(); }
     A.toast('Order saved.', 'ok'); await A.refresh(true); renderTab();

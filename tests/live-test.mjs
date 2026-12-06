@@ -7,7 +7,7 @@
 //   SITE_URL=https://…/ npm run test:live  (another address)
 //
 // It creates 2 fake bidders (…@example.com), a few bids and one Buy Now purchase.
-// Afterwards, erase them in the admin panel: Settings & links → Erase all bids and bidders.
+// Afterwards, erase them in the admin panel: Settings & Links → Erase all bids and bidders.
 
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ function writeReport(extra) {
     `| Result | Test | Notes |`, `|---|---|---|`,
     ...results.map((r) => `| ${r.ok === true ? '✅ PASS' : r.ok === false ? '❌ FAIL' : '⏭ SKIP'} | ${r.name} | ${String(r.note).replace(/\|/g, '/')} |`),
     ``, `Screenshots are in this folder.`, ``,
-    `**Next:** erase the test data in the admin panel (Settings & links → Erase all bids and bidders).`,
+    `**Next:** erase the test data in the admin panel (Settings & Links → Erase all bids and bidders).`,
   ];
   fs.writeFileSync(path.join(OUT, 'report.md'), lines.join('\n'));
 }
@@ -67,14 +67,14 @@ const poll0 = await api('/rest/v1/rpc/poll', { p_since: 0 });
 if (poll0.status !== 200) { console.log(`⛔ Can't reach the auction database (status ${poll0.status}). Stopping.`); process.exit(2); }
 if (!poll0.data.settings.test_mode) {
   console.log('⛔ TEST MODE IS OFF. The auction may have real bidders, so these tests will not run.');
-  console.log('   Turn test mode on in the admin panel first (Settings & links → Turn test mode on).');
+  console.log('   Turn test mode on in the admin panel first (Settings & Links → Turn test mode on).');
   process.exit(2);
 }
 {
   const now = Date.parse(poll0.data.now), st = poll0.data.settings;
   if (!(now >= Date.parse(st.open_at) && now < Date.parse(st.close_at))) {
     console.log('⛔ BIDDING IS NOT OPEN right now, so bids would be refused.');
-    console.log(`   Opens ${st.open_at}, closes ${st.close_at}. In the admin panel: Settings & links → Bidding → Open bidding now (or Reopen bidding).`);
+    console.log(`   Opens ${st.open_at}, closes ${st.close_at}. In the admin panel: Settings & Links → Bidding → Open bidding now (or Reopen bidding).`);
     process.exit(2);
   }
 }
@@ -181,6 +181,24 @@ await step('A bid below the minimum is refused', async () => {
   const r = await api('/rest/v1/rpc/place_bid', { p_token: tok, p_item_id: target.id, p_amount: 1 });
   expect(r.status >= 400 && /lowest bid/i.test(JSON.stringify(r.data)), `answered ${r.status}: ${JSON.stringify(r.data).slice(0, 100)}`);
   return 'refused with the right message';
+});
+
+await step('A bid between the steps is refused (phone and server)', async () => {
+  const inc = Number(bidItem.min_increment);
+  if (!(inc > 1)) return 'skipped: this item goes up by $1';
+  await pa.goto(SITE + '#/item/' + bidItem.id); await pa.waitForSelector('#amt', { timeout: 15000 });
+  const min = Number(await pa.getAttribute('#amt', 'min'));
+  const off = min + inc + 1;
+  await pa.waitForSelector('#toast.show', { state: 'hidden', timeout: 10000 }).catch(() => {});
+  await pa.fill('#amt', String(off)); await pa.click('#placeBid');
+  await pa.waitForSelector('#toast.err.show', { timeout: 8000 });
+  const msg = await pa.innerText('#toast');
+  expect(/steps/i.test(msg), `phone said: ${msg}`);
+  expect(!(await pa.locator('.sheet #go').count()), 'the confirm sheet opened for an off-step amount');
+  const tok = await pa.evaluate(() => JSON.parse(localStorage.getItem('aahan-bidder')).token);
+  const r = await api('/rest/v1/rpc/place_bid', { p_token: tok, p_item_id: bidItem.id, p_amount: off });
+  expect(r.status >= 400 && /steps/i.test(JSON.stringify(r.data)), `server answered ${r.status}: ${JSON.stringify(r.data).slice(0, 120)}`);
+  return `$${off} refused: "${msg.trim()}"`;
 });
 
 await step('The leader cannot outbid themselves', async () => {
@@ -298,5 +316,5 @@ await step('No script errors in any page', async () => {
 await browser.close();
 writeReport(`Fake bidders created: #${noA || '?'} (${A.email}), #${noB || '?'} (${B.email})\n`);
 console.log(`\n${failed ? '❌ ' + failed + ' test(s) failed' : '✅ All tests passed'}. Report: ${path.join(OUT, 'report.md')}`);
-console.log('Next: erase the test data in the admin panel (Settings & links → Erase all bids and bidders).');
+console.log('Next: erase the test data in the admin panel (Settings & Links → Erase all bids and bidders).');
 process.exit(failed ? 1 : 0);

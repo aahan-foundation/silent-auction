@@ -175,6 +175,7 @@ declare
   b public.bidders;
   it public.items;
   v_min int;
+  v_low int;
   v_bid public.bids;
 begin
   select * into b from public.bidders where token = p_token;
@@ -197,8 +198,17 @@ begin
   end if;
 
   v_min := case when it.current_bid is null then it.starting_bid else it.current_bid + it.min_increment end;
+  -- Bids go up in steps of the minimum increment, counted from the starting bid.
+  if it.min_increment > 0 and v_min > it.starting_bid then
+    v_min := it.starting_bid + ceil((v_min - it.starting_bid)::numeric / it.min_increment)::int * it.min_increment;
+  end if;
   if p_amount is null or p_amount < v_min then
     raise exception 'The lowest bid you can place now is $%.', to_char(v_min, 'FM999,999,999') using errcode = 'P0001';
+  end if;
+  if it.min_increment > 0 and (p_amount - it.starting_bid) % it.min_increment <> 0 then
+    v_low := it.starting_bid + ((p_amount - it.starting_bid) / it.min_increment) * it.min_increment;
+    raise exception 'Bids go up in $% steps. Try $% or $%.', to_char(it.min_increment, 'FM999,999,999'),
+      to_char(v_low, 'FM999,999,999'), to_char(v_low + it.min_increment, 'FM999,999,999') using errcode = 'P0001';
   end if;
   if p_amount > 1000000 then
     raise exception 'That amount is too large.' using errcode = 'P0001';
