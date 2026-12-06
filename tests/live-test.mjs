@@ -1,0 +1,260 @@
+// Live bidder tests for the silent auction.
+// Acts ONLY as ordinary bidders through the public pages (and the public API with the
+// publishable key). Never signs in as admin, never opens the Supabase dashboard.
+// Refuses to run unless the auction is in TEST MODE.
+//
+//   npm run test:live                      (tests https://aahan-foundation.github.io/silent-auction/)
+//   SITE_URL=https://…/ npm run test:live  (another address)
+//
+// It creates 2 fake bidders (…@example.com), a few bids and one Buy Now purchase.
+// Afterwards, erase them in the admin panel: Settings & links → Erase all bids and bidders.
+
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const SITE = (process.env.SITE_URL || 'https://aahan-foundation.github.io/silent-auction/').replace(/\/?$/, '/');
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+const OUT = path.join(path.dirname(new URL(import.meta.url).pathname), 'results', stamp);
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const openPages = [];   // [label, page] pairs, screenshotted when a step fails
+let failed = 0;
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const note = await fn();
+    results.push({ name, ok: true, note: note || '', ms: Date.now() - t0 });
+    console.log(`  ✅ ${name}${note ? ' — ' + note : ''}`);
+  } catch (e) {
+    failed++;
+    for (const [who, pg] of openPages) {
+      try { if (!pg.isClosed()) await pg.screenshot({ path: path.join(OUT, `FAIL-${String(failed).padStart(2, '0')}-${who.replace(/\W+/g, '-')}.png`) }); } catch (_) {}
+    }
+    results.push({ name, ok: false, note: String(e.message || e).split('\n')[0], ms: Date.now() - t0 });
+    console.log(`  ❌ ${name} — ${String(e.message || e).split('\n')[0]}`);
+  }
+}
+const skip = (name, why) => { results.push({ name, ok: null, note: why }); console.log(`  ⏭  ${name} — ${why}`); };
+const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+function writeReport(extra) {
+  const lines = [
+    `# Live bidder test report`, ``, `Site: ${SITE}`, `Run: ${new Date().toString()}`, ``,
+    extra || '',
+    `| Result | Test | Notes |`, `|---|---|---|`,
+    ...results.map((r) => `| ${r.ok === true ? '✅ PASS' : r.ok === false ? '❌ FAIL' : '⏭ SKIP'} | ${r.name} | ${String(r.note).replace(/\|/g, '/')} |`),
+    ``, `Screenshots are in this folder.`, ``,
+    `**Next:** erase the test data in the admin panel (Settings & links → Erase all bids and bidders).`,
+  ];
+  fs.writeFileSync(path.join(OUT, 'report.md'), lines.join('\n'));
+}
+
+// ---------- read the site's public config ----------
+const cfgText = await (await fetch(SITE + 'config.js', { cache: 'no-store' })).text();
+const SUPA = (cfgText.match(/supabaseUrl:\s*'([^']+)'/) || [])[1];
+const KEY = (cfgText.match(/supabaseAnonKey:\s*'([^']+)'/) || [])[1];
+if (!SUPA || !KEY || /YOUR-/.test(SUPA + KEY)) { console.log('⛔ The site has no database settings yet (docs/config.js). Stopping.'); process.exit(2); }
+const api = async (p, body, method) => {
+  const r = await fetch(SUPA + p, { method: method || (body ? 'POST' : 'GET'), headers: { apikey: KEY, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let data = null; try { data = await r.json(); } catch (e) {}
+  return { status: r.status, data };
+};
+
+// ---------- safety gate: test mode only ----------
+const poll0 = await api('/rest/v1/rpc/poll', { p_since: 0 });
+if (poll0.status !== 200) { console.log(`⛔ Can't reach the auction database (status ${poll0.status}). Stopping.`); process.exit(2); }
+if (!poll0.data.settings.test_mode) {
+  console.log('⛔ TEST MODE IS OFF. The auction may have real bidders, so these tests will not run.');
+  console.log('   Turn test mode on in the admin panel first (Settings & links → Test mode).');
+  process.exit(2);
+}
+const itemsRes = await api('/rest/v1/items?select=*&active=eq.true&order=item_no.asc');
+const items = itemsRes.data || [];
+const bidsAll = poll0.data.bids;
+const soldIds = new Set(bidsAll.filter((b) => b.is_buy_now).map((b) => b.item_id));
+const topOf = (id) => bidsAll.filter((b) => b.item_id === id).sort((a, b) => b.amount - a.amount)[0];
+const bidItem = items.find((i) => !soldIds.has(i.id));
+const buyItem = items.find((i) => i !== bidItem && i.buy_now && !soldIds.has(i.id) && (!topOf(i.id) || topOf(i.id).amount < i.buy_now));
+
+console.log(`\nLive bidder tests → ${SITE}\nTest mode is ON. ${items.length} visible item(s).\n`);
+if (!bidItem) { console.log('⛔ Add at least 2 items in the admin panel (one with a Buy Now price), then run again.'); process.exit(2); }
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const consoleErrors = [];
+const watch = (page, who) => {
+  page.on('pageerror', (e) => consoleErrors.push(`${who}: ${e.message}`));
+  // refused bids/joins come back as HTTP 400 on purpose, so failed requests aren't script errors
+  page.on('console', (m) => { if (m.type() === 'error' && !/websocket|realtime|favicon|Failed to load resource/i.test(m.text())) consoleErrors.push(`${who}: ${m.text()}`); });
+  openPages.push([who, page]);
+};
+const uid = Date.now().toString().slice(-6);
+const A = { name: 'Test Bidder A', email: `auction-test-${uid}-a@example.com`, phone: `630555${uid.slice(-4)}` };
+const B = { name: 'Test Bidder B', email: `auction-test-${uid}-b@example.com`, phone: `312555${String((+uid.slice(-4) + 1) % 10000).padStart(4, '0')}` };
+const shot = (page, name, full) => page.screenshot({ path: path.join(OUT, name + '.png'), fullPage: !!full });
+
+const pa = await (await browser.newContext(phone)).newPage(); watch(pa, 'Bidder A');
+const pb = await (await browser.newContext(phone)).newPage(); watch(pb, 'Bidder B');
+let noA, noB;
+
+async function join(page, who) {
+  if (await page.locator('#joinBig').count()) await page.click('#joinBig'); else await page.click('#joinTop');
+  await page.fill('#jf input[name=name]', who.name);
+  await page.fill('#jf input[name=email]', who.email);
+  await page.fill('#jf input[name=phone]', who.phone);
+  await page.click('#jf button[type=submit]');
+  await page.waitForSelector('.bigno', { timeout: 15000 });
+  const no = (await page.innerText('.bigno')).trim();
+  await page.click('.sheet #ok');
+  return no;
+}
+
+await step('Bidder page loads and lists items', async () => {
+  await pa.goto(SITE, { waitUntil: 'networkidle' });
+  await pa.waitForSelector('.row', { timeout: 20000 });
+  await shot(pa, '01-home');
+  return `${await pa.locator('.row').count()} items shown`;
+});
+
+await step('Logged-out visitors cannot read bidder details', async () => {
+  const r = await api('/rest/v1/bidders?select=*');
+  expect(r.status >= 400 || (Array.isArray(r.data) && r.data.length === 0), `bidder table answered with ${JSON.stringify(r.data).slice(0, 80)}`);
+  return `blocked (status ${r.status})`;
+});
+
+await step('Bids cannot be written directly, only through the bidding rules', async () => {
+  const r = await api('/rest/v1/bids', { item_id: bidItem.id, bidder_no: 999, amount: 1 });
+  expect(r.status >= 400, `direct insert answered ${r.status}`);
+  const r2 = await api('/rest/v1/rpc/admin_reset', { p_include_bidders: true });
+  expect(r2.status >= 400, `admin_reset answered ${r2.status}`);
+  return `refused (${r.status}, ${r2.status})`;
+});
+
+await step('Bidder A joins and gets a 3-digit number', async () => {
+  noA = await join(pa, A);
+  expect(/^\d{3}$/.test(noA), `got "${noA}"`);
+  await shot(pa, '02-joined');
+  return `#${noA}`;
+});
+
+await step('Bidder B joins from an item page', async () => {
+  await pb.goto(SITE + '#/item/' + bidItem.id, { waitUntil: 'networkidle' });
+  await pb.waitForSelector('#placeBid, .bidbox', { timeout: 20000 });
+  noB = await join(pb, B);
+  expect(/^\d{3}$/.test(noB) && noB !== noA, `got "${noB}"`);
+  return `#${noB}`;
+});
+
+await step('Bidder A places the minimum bid', async () => {
+  await pa.goto(SITE + '#/item/' + bidItem.id); await pa.waitForSelector('#placeBid', { timeout: 15000 });
+  await pa.click('#placeBid'); await pa.click('.sheet #go');
+  await pa.waitForSelector('#toast.ok', { timeout: 15000 });
+  await pa.waitForFunction(() => /highest bidder/i.test(document.querySelector('#dyn')?.innerText || ''), null, { timeout: 15000 });
+  await shot(pa, '03-a-winning', true);
+});
+
+await step('Bidder B outbids A, and A sees "outbid" within 10 seconds', async () => {
+  await pb.goto(SITE + '#/item/' + bidItem.id);
+  // B's phone must first show A's bid (live update, within a few seconds)
+  await pb.waitForFunction((n) => (document.querySelector('#dyn')?.innerText || '').includes('leader #' + n), noA, { timeout: 12000 });
+  await pb.waitForSelector('#placeBid', { timeout: 5000 });
+  await pb.click('#placeBid'); await pb.click('.sheet #go'); await pb.waitForSelector('#toast.ok', { timeout: 15000 });
+  const t0 = Date.now();
+  await pa.waitForSelector('#toast.err.show, .alert-red', { timeout: 10000 });
+  await shot(pa, '04-a-outbid', true);
+  return `alert after ${((Date.now() - t0) / 1000).toFixed(1)}s`;
+});
+
+await step('A bid below the minimum is refused', async () => {
+  const tok = await pa.evaluate(() => JSON.parse(localStorage.getItem('aahan-bidder')).token);
+  const target = items.find((i) => i !== bidItem && i !== buyItem && !soldIds.has(i.id)) || buyItem || bidItem;
+  const r = await api('/rest/v1/rpc/place_bid', { p_token: tok, p_item_id: target.id, p_amount: 1 });
+  expect(r.status >= 400 && /lowest bid/i.test(JSON.stringify(r.data)), `answered ${r.status}: ${JSON.stringify(r.data).slice(0, 100)}`);
+  return 'refused with the right message';
+});
+
+await step('The leader cannot outbid themselves', async () => {
+  const tok = await pb.evaluate(() => JSON.parse(localStorage.getItem('aahan-bidder')).token);
+  const r = await api('/rest/v1/rpc/place_bid', { p_token: tok, p_item_id: bidItem.id, p_amount: 100000 });
+  expect(r.status >= 400 && /already the highest/i.test(JSON.stringify(r.data)), `answered ${r.status}: ${JSON.stringify(r.data).slice(0, 100)}`);
+});
+
+await step('Same email + different phone is refused; email + last 4 digits gets the same number back', async () => {
+  const pc = await (await browser.newContext(phone)).newPage(); watch(pc, 'New phone');
+  await pc.goto(SITE, { waitUntil: 'networkidle' });
+  await pc.click('#joinBig');
+  await pc.fill('#jf input[name=name]', A.name); await pc.fill('#jf input[name=email]', A.email.toUpperCase());
+  await pc.fill('#jf input[name=phone]', '7735550000'); await pc.click('#jf button[type=submit]');
+  await pc.waitForSelector('#jerr:not(.hidden)', { timeout: 10000 });
+  await pc.click('#toRecover');
+  await pc.fill('#rf input[name=email]', A.email); await pc.fill('#rf input[name=last4]', A.phone.slice(-4));
+  await pc.click('#rf button[type=submit]');
+  await pc.waitForSelector('.bigno', { timeout: 10000 });
+  const again = (await pc.innerText('.bigno')).trim();
+  expect(again === noA, `got #${again}, expected #${noA}`);
+  await shot(pc, '05-recovered');
+  await pc.context().close();
+  return `#${again} again`;
+});
+
+if (buyItem) {
+  await step('Buy Now sells the item and everyone sees SOLD', async () => {
+    await pb.goto(SITE + '#/item/' + buyItem.id); await pb.waitForSelector('#buyNow', { timeout: 15000 });
+    await pb.click('#buyNow'); await pb.click('.sheet #go'); await pb.waitForSelector('#toast.ok', { timeout: 15000 });
+    await pa.goto(SITE + '#/item/' + buyItem.id);
+    await pa.waitForFunction(() => /sold with Buy Now/i.test(document.querySelector('#dyn')?.innerText || ''), null, { timeout: 12000 });
+    expect(await pa.locator('#placeBid').count() === 0, 'bid button still showing on a sold item');
+    await shot(pa, '06-sold', true);
+    return `item #${buyItem.item_no}`;
+  });
+} else skip('Buy Now sells the item and everyone sees SOLD', 'no unsold item with a Buy Now price; add one and run again');
+
+await step('My Bids page shows A\'s items', async () => {
+  await pa.goto(SITE + '#/mine'); await pa.waitForSelector('.summary', { timeout: 10000 });
+  expect(await pa.locator('.row').count() >= 1, 'no items listed');
+  await shot(pa, '07-my-bids', true);
+});
+
+await step('Winners page loads', async () => {
+  await pa.goto(SITE + '#/winners'); await pa.waitForSelector('#view .list, #view .alert', { timeout: 10000 });
+  await shot(pa, '08-winners', true);
+});
+
+await step('Stage screen loads with all items, countdown and QR code', async () => {
+  const ps = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); watch(ps, 'Stage');
+  await ps.goto(SITE + 'stage.html', { waitUntil: 'networkidle' });
+  await ps.waitForSelector('.tile', { timeout: 20000 });
+  await ps.waitForTimeout(1500);
+  const tiles = await ps.locator('.tile').count();
+  const qr = await ps.locator('#qrbox img').count();
+  expect(qr === 1, 'no QR code');
+  if (buyItem) expect(await ps.locator('.tile.sold').count() >= 1, 'sold item not marked SOLD');
+  await shot(ps, '09-stage');
+  await ps.context().close();
+  return `${tiles} tiles`;
+});
+
+for (const [label, vp] of [['iPhone SE 375×667', { width: 375, height: 667 }], ['iPhone 15 Pro Max 430×932', { width: 430, height: 932 }], ['Android 412×915', { width: 412, height: 915 }]]) {
+  await step(`Fits the screen without sideways scrolling: ${label}`, async () => {
+    const p = await (await browser.newContext({ ...phone, viewport: vp })).newPage(); watch(p, label);
+    await p.goto(SITE, { waitUntil: 'networkidle' }); await p.waitForSelector('.row', { timeout: 20000 });
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await shot(p, '10-' + label.replace(/[^a-z0-9]+/gi, '-'));
+    await p.goto(SITE + '#/item/' + bidItem.id); await p.waitForTimeout(800);
+    const over2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await p.context().close();
+    expect(over <= 1 && over2 <= 1, `page is ${Math.max(over, over2)}px too wide`);
+  });
+}
+
+await step('No script errors in any page', async () => {
+  expect(consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+});
+
+await browser.close();
+writeReport(`Fake bidders created: #${noA || '?'} (${A.email}), #${noB || '?'} (${B.email})\n`);
+console.log(`\n${failed ? '❌ ' + failed + ' test(s) failed' : '✅ All tests passed'}. Report: ${path.join(OUT, 'report.md')}`);
+console.log('Next: erase the test data in the admin panel (Settings & links → Erase all bids and bidders).');
+process.exit(failed ? 1 : 0);

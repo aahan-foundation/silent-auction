@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<title>Aahan Foundation Annual Gala 2026 Auction</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  body { padding-bottom: calc(76px + var(--safe-b)); }
+  .top { position: sticky; top: 0; z-index: 30; background: #fff; color: var(--text); box-shadow: 0 1px 0 var(--line), 0 2px 10px rgba(69,34,2,.05); }
+  .top-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; max-width: 760px; margin: 0 auto; }
+  .top-title { flex: 1; min-width: 0; border-left: 1.5px solid var(--line); padding-left: 12px; }
+  .top-title b { display: block; font-size: 15px; line-height: 1.2; }
+  .top-title span { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-badge { background: var(--grad); color: var(--text); border: 0; border-radius: 10px; padding: 6px 10px; font-weight: 800; line-height: 1.05; text-align: center; cursor: pointer; }
+  .me-badge small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+  .me-badge b { font-size: 19px; }
+  .phasebar { background: var(--text); color: #fff; text-align: center; font-weight: 600; font-size: 14px; padding: 8px 12px; }
+  .phasebar.open { background: var(--orange-btn); }
+  .phasebar.closed { background: #5A524C; }
+  .offline { background: var(--red); color: #fff; text-align: center; font-size: 13px; font-weight: 600; padding: 5px; }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 14px 20px; }
+  .search { position: relative; margin-bottom: 12px; }
+  .search input { padding-left: 42px; border-radius: 999px; background: #fff; }
+  .search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .join-card { background: var(--grad); color: var(--text); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+  .join-card h2 { margin: 0 0 4px; font-size: 20px; }
+  .join-card p { margin: 0 0 14px; color: rgba(39,39,39,.85); font-size: 15px; }
+  .alert { border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 600; font-size: 15px; }
+  .alert-red { background: var(--red-soft); color: var(--red); }
+  .alert-green { background: var(--green-soft); color: var(--green); }
+  .alert-gold { background: var(--gold-soft); color: #7A5410; }
+  .list { display: grid; gap: 10px; }
+  .row { display: flex; gap: 12px; padding: 10px; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); text-decoration: none; color: inherit; align-items: stretch; }
+  .row:active { background: #FBFAF7; }
+  .thumb { width: 92px; height: 92px; border-radius: 10px; object-fit: cover; background: #EEE9DF; flex: none; }
+  .thumb.ph { display: grid; place-items: center; color: #B9B2A3; font-weight: 800; font-size: 22px; }
+  .row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .row-title { font-weight: 700; font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .row-no { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .row-foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-top: 6px; }
+  .row-price small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .row-price b { font-size: 20px; }
+  .row-chips { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+
+  /* item detail */
+  .back { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); text-decoration: none; padding: 6px 0 10px; }
+  .gallery { position: relative; border-radius: var(--radius); overflow: hidden; background: #EEE9DF; }
+  .slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .slides::-webkit-scrollbar { display: none; }
+  .slides img { width: 100%; flex: none; aspect-ratio: 4/3; object-fit: cover; scroll-snap-align: center; }
+  .dots { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  .dots i.on { background: #fff; }
+  .noimg { aspect-ratio: 4/3; display: grid; place-items: center; color: #B9B2A3; font-weight: 800; font-size: 40px; }
+  .detail h1 { font-size: 23px; line-height: 1.2; margin: 14px 0 4px; }
+  .donor { color: var(--muted); font-size: 14.5px; margin-bottom: 10px; }
+  .desc { white-space: pre-line; margin: 12px 0 0; color: #3A3F4C; }
+  .bidbox { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-top: 14px; }
+  .bid-now { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .bid-now small { display: block; color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  .bid-now .big { font-size: 34px; font-weight: 800; line-height: 1.1; }
+  .bid-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 10px; }
+  .quick button { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; min-height: 50px; font-weight: 700; font-size: 17px; cursor: pointer; }
+  .quick button.sel { border-color: var(--orange); background: #FFF1E6; color: var(--orange-text); }
+  .amount { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .amount .input { text-align: center; font-size: 22px; font-weight: 800; }
+  .step { width: 50px; height: 50px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: 24px; font-weight: 600; cursor: pointer; flex: none; }
+  .dollar { position: relative; flex: 1; }
+  .dollar::before { content: '$'; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 22px; font-weight: 800; color: var(--muted); }
+  .or { text-align: center; color: var(--muted); font-size: 13px; margin: 12px 0; }
+  .history { margin-top: 18px; }
+  .history h3 { font-size: 16px; margin: 0 0 8px; }
+  .hrow { display: flex; justify-content: space-between; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .hrow.me { font-weight: 700; color: var(--orange-text); }
+
+  /* bottom tabs */
+  .tabs { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line); display: flex; z-index: 40; padding-bottom: var(--safe-b); }
+  .tabs a { flex: 1; text-align: center; padding: 9px 4px 10px; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 600; position: relative; }
+  .tabs a svg { display: block; margin: 0 auto 2px; }
+  .tabs a.on { color: var(--orange); }
+  .tabs .dot { position: absolute; top: 6px; left: calc(50% + 8px); background: var(--red); color: #fff; font-size: 10.5px; font-weight: 800; min-width: 17px; height: 17px; border-radius: 9px; display: grid; place-items: center; padding: 0 4px; }
+
+  .bigno { font-size: 64px; font-weight: 800; color: var(--orange-text); text-align: center; letter-spacing: .04em; margin: 6px 0; }
+  .summary { display: flex; gap: 10px; margin-bottom: 12px; }
+  .summary div { flex: 1; background: #fff; border-radius: 12px; padding: 12px; box-shadow: var(--shadow); text-align: center; }
+  .summary b { display: block; font-size: 22px; }
+  .summary small { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <span id="logo"></span>
+    <div class="top-title"><b>Silent Auction</b><span>Annual Gala 2026</span></div>
+    <button class="me-badge hidden" id="meBadge" aria-label="Your bidder number"><small>Bidder</small><b id="meNo"></b></button>
+    <button class="btn btn-primary btn-sm hidden" id="joinTop">Join</button>
+  </div>
+  <div id="testBanner" class="test-banner hidden">TEST MODE · practice bids will be erased</div>
+  <div class="phasebar" id="phasebar">Loading…</div>
+  <div class="offline hidden" id="offline">Reconnecting…</div>
+</header>
+
+<main id="view"><div class="spinner"></div></main>
+
+<nav class="tabs" id="tabs">
+  <a href="#/" data-tab="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Items</a>
+  <a href="#/mine" data-tab="mine"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Bids<span class="dot hidden" id="outDot"></span></a>
+  <a href="#/winners" data-tab="winners"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Winners</a>
+</nav>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/bidder.js"></script>
+</body>
+</html>

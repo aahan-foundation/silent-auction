@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table cards · Scan to bid</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  @page { size: letter; margin: 0; }
+  body { background: #E9E6DF; }
+  .controls { max-width: 8.5in; margin: 20px auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .controls .input { width: 110px; }
+  .page { width: 8.5in; height: 11in; margin: 0 auto 20px; background: #fff; display: grid; grid-template-rows: 1fr 1fr; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  .cardp { border-bottom: 1px dashed #C9C4B8; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: .4in; gap: .12in; }
+  .cardp:last-child { border-bottom: 0; }
+  .cardp .logo { height: .75in; width: auto; }
+  .ev { font-size: .2in; font-weight: 700; color: var(--text); }
+  .bar { width: 1.2in; height: .06in; border-radius: 99px; background: var(--grad); }
+  .scan { font-size: .5in; font-weight: 900; color: var(--orange-btn); letter-spacing: -.01em; margin-top: .06in; }
+  .qrp img { width: 2.6in; height: 2.6in; image-rendering: pixelated; }
+  .url { font-weight: 700; font-size: .17in; color: var(--text); }
+  .steps { display: flex; gap: .3in; font-size: .15in; color: #3A3F4C; }
+  .steps span b { display: inline-grid; place-items: center; width: .26in; height: .26in; border-radius: 50%; background: var(--gold); color: var(--text); margin-right: .06in; font-size: .14in; }
+  @media print { body { background: #fff; } .controls { display: none; } .page { margin: 0; box-shadow: none; page-break-after: always; } }
+</style>
+</head>
+<body>
+<div class="controls">
+  <label>Number of cards <input class="input" id="n" type="number" min="1" max="60" value="2"></label>
+  <button class="btn btn-primary" onclick="window.print()">Print</button>
+  <span class="muted small">Two cards per letter page. Cut along the dashed line.</span>
+</div>
+<div id="pages"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  const cfg = window.AUCTION_CONFIG || {};
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const url = new URL('./', location.href).href;
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  const img = q.createImgTag(12, 0);
+  const card = `<div class="cardp">
+    <img class="logo" src="img/logo.png" alt="Aahan Foundation">
+    <div class="ev">Annual Gala 2026 · Silent Auction</div><div class="bar"></div>
+    <div class="scan">Scan to bid</div>
+    <div class="qrp">${img}</div>
+    <div class="url">${esc(url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</div>
+    <div class="steps"><span><b>1</b>Scan the code</span><span><b>2</b>Get your bidder #</span><span><b>3</b>Bid from your phone</span></div>
+  </div>`;
+  function draw() {
+    const n = Math.max(1, Math.min(60, Number(document.getElementById('n').value) || 1));
+    let html = '';
+    for (let i = 0; i < n; i += 2) html += `<div class="page">${card}${i + 1 < n ? card : '<div class="cardp"></div>'}</div>`;
+    document.getElementById('pages').innerHTML = html;
+  }
+  document.getElementById('n').oninput = draw;
+  draw();
+})();
+</script>
+</body>
+</html>

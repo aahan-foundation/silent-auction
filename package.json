@@ -1,0 +1,12 @@
+{
+  "name": "silent-auction",
+  "private": true,
+  "description": "Aahan Foundation Annual Gala 2026 silent auction (static site + Supabase)",
+  "type": "module",
+  "scripts": {
+    "test:live": "node tests/live-test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

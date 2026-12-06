@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<title>Auction Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .top { background: #fff; color: var(--text); box-shadow: 0 1px 0 var(--line); }
+  .top-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; max-width: 1200px; margin: 0 auto; flex-wrap: wrap; }
+  .top-row b { font-size: 17px; }
+  .top-row .sp { flex: 1; }
+  .phase-pill { background: #EEE8E0; padding: 6px 12px; border-radius: 99px; font-weight: 600; font-size: 14px; }
+  .phase-pill.open { background: var(--orange-btn); color: #fff; }
+  nav.atabs { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+  nav.atabs div { max-width: 1200px; margin: 0 auto; display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; }
+  nav.atabs button { background: none; border: 0; padding: 14px 14px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav.atabs button.on { color: var(--text); border-bottom-color: var(--orange); }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; }
+  .stat small { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat b { display: block; font-size: 26px; margin-top: 2px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar .input { max-width: 320px; min-height: 42px; padding: 9px 12px; font-size: 15px; }
+  .toolbar .sp { flex: 1; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); font-size: 14.5px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: #FBFAF7; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td.r, th.r { text-align: right; }
+  .tthumb { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; background: #EEE9DF; }
+  .tw { overflow-x: auto; border-radius: 12px; }
+  .inactive td { opacity: .5; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .imgs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .imgs .im { position: relative; }
+  .imgs img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+  .imgs button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--red); color: #fff; font-weight: 800; cursor: pointer; }
+  .sheet.wide { max-width: 680px; }
+  .section { background: #fff; border-radius: 14px; box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+  .section h3 { margin: 0 0 4px; }
+  .section p { margin: 0 0 14px; }
+  .switch { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+  .switch input { width: 22px; height: 22px; accent-color: var(--orange); }
+  .login { max-width: 400px; margin: 8vh auto; }
+  .copy { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .copy code { background: #F2EFE8; padding: 8px 10px; border-radius: 8px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .won-list { font-size: 13px; color: var(--muted); }
+  input[type=checkbox].big { width: 22px; height: 22px; accent-color: var(--green); cursor: pointer; }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-row">
+  <span id="logo"></span><b style="border-left:1.5px solid var(--line);padding-left:12px">Auction Admin</b><span class="sp"></span>
+  <span class="phase-pill hidden" id="phasePill"></span>
+  <button class="btn btn-ghost btn-sm hidden" id="logout">Sign out</button>
+</div></header>
+
+<div id="app"><div class="spinner"></div></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

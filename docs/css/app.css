@@ -1,0 +1,118 @@
+/* Aahan Foundation Silent Auction — shared styles (theme follows aahan.world) */
+:root {
+  --orange: #F97316;        /* Aahan brand orange */
+  --orange-btn: #EA580C;    /* buttons: a little deeper so white text stays readable */
+  --orange-text: #C2410C;   /* orange text on white */
+  --orange-light: #FB923C;
+  --gold: #FBDA8D;
+  --gold-soft: #FFF1D6;
+  --cream: #FFF5E9;         /* aahan.world section background */
+  --bg: #FFF5E9;
+  --card: #FFFFFF;
+  --text: #272727;          /* aahan.world body text */
+  --muted: #6B6460;
+  --line: #EDE3D6;
+  --green: #15803D;
+  --green-soft: #E6F4EA;
+  --red: #C62828;
+  --red-soft: #FDECEA;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(69,34,2,.06), 0 4px 14px rgba(69,34,2,.07);
+  --grad: linear-gradient(120deg, #F97316 0%, #FB923C 55%, #FBBF24 100%);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+img { max-width: 100%; display: block; }
+a { color: var(--orange-text); }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+.tiny { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Logo ---------- */
+.logo-full { height: 36px; width: auto; flex: none; }
+
+/* ---------- Buttons & fields ---------- */
+.btn {
+  appearance: none; border: 0; border-radius: 12px; padding: 14px 18px; min-height: 50px;
+  font-weight: 700; font-size: 17px; cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; text-decoration: none; transition: transform .06s, background .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--orange-btn); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--orange-text); }
+.btn-dark { background: var(--text); color: #fff; }
+.btn-white { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.btn-gold { background: var(--gold); color: var(--text); }
+.btn-ghost { background: #fff; color: var(--text); border: 1.5px solid var(--line); }
+.btn-danger { background: var(--red); color: #fff; }
+.btn-block { width: 100%; }
+.btn-sm { min-height: 38px; padding: 8px 12px; font-size: 14px; border-radius: 10px; }
+.linkbtn { background: none; border: 0; color: var(--orange-text); font-weight: 600; padding: 8px 0; cursor: pointer; text-decoration: underline; }
+
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.input {
+  width: 100%; border: 1.5px solid var(--line); background: #fff; border-radius: 12px;
+  padding: 13px 14px; font-size: 17px; min-height: 50px; outline: none;
+}
+.input:focus { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(249,115,22,.18); }
+textarea.input { min-height: 110px; resize: vertical; }
+
+.card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); }
+.pad { padding: 18px; }
+
+/* ---------- Chips ---------- */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700;
+  padding: 4px 9px; border-radius: 999px; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
+}
+.chip-open { background: var(--green-soft); color: var(--green); }
+.chip-win { background: var(--green); color: #fff; }
+.chip-outbid { background: var(--red); color: #fff; }
+.chip-sold { background: var(--text); color: var(--gold); }
+.chip-closed { background: #EEE8E0; color: var(--muted); }
+.chip-soon { background: var(--gold-soft); color: #8A5A0B; }
+.chip-buy { background: var(--gold); color: var(--text); }
+
+/* ---------- Toast ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%) translateY(160%);
+  background: var(--text); color: #fff; padding: 13px 18px; border-radius: 12px; font-weight: 600;
+  max-width: calc(100% - 28px); width: max-content; z-index: 100; box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  transition: transform .25s ease; text-align: center;
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+#toast.ok { background: var(--green); }
+#toast.err { background: var(--red); }
+
+/* ---------- Bottom sheet / modal ---------- */
+.overlay {
+  position: fixed; inset: 0; background: rgba(39,39,39,.55); z-index: 80; display: flex;
+  align-items: flex-end; justify-content: center; animation: fade .15s;
+}
+.sheet {
+  background: #fff; width: 100%; max-width: 520px; border-radius: 20px 20px 0 0;
+  padding: 22px 20px calc(22px + var(--safe-b)); max-height: 92vh; overflow-y: auto; animation: up .2s ease;
+}
+@media (min-width: 640px) { .overlay { align-items: center; } .sheet { border-radius: 20px; } }
+.sheet h2 { margin: 0 0 6px; font-size: 22px; }
+@keyframes fade { from { opacity: 0 } }
+@keyframes up { from { transform: translateY(40px); opacity: .5 } }
+
+.test-banner {
+  background: repeating-linear-gradient(45deg, #FBDA8D, #FBDA8D 12px, #F9CF6B 12px, #F9CF6B 24px);
+  color: var(--text); text-align: center; font-weight: 800; font-size: 13px; padding: 6px 10px; letter-spacing: .03em;
+}
+.spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--orange); border-radius: 50%; animation: spin .8s linear infinite; margin: 40px auto; }
+@keyframes spin { to { transform: rotate(360deg) } }
