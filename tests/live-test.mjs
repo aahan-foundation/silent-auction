@@ -218,7 +218,7 @@ if (buyItem) {
     // a sold item leaves the bidding list on phones
     await pa.goto(SITE + '#/'); await pa.waitForSelector('#itemsList', { timeout: 10000 });
     await pa.waitForFunction((t) => ![...document.querySelectorAll('.row-title')].some((e) => e.textContent.trim() === t), buyItem.title, { timeout: 8000 });
-    return `item #${buyItem.item_no}, and it left the bidding list`;
+    return `${buyItem.item_code || "item"}, and it left the bidding list`;
   });
 } else skip('Buy Now sells the item and everyone sees SOLD', 'no unsold item with a Buy Now price; add one and run again');
 
@@ -244,27 +244,38 @@ await step('Stage screen (monitor): logo, countdown, 4 cards per row', async () 
   expect(cols === 4, `${cols} cards per row, expected 4`);
   expect(await ps.evaluate(() => { const i = document.querySelector('.hdr .logo'); return !!i && i.complete && i.naturalWidth > 0; }), 'logo did not load');
   expect(/closes in|opens in|closed/i.test(await ps.innerText('#clock')), 'no countdown');
-  expect(await ps.locator('.backbtn').isHidden(), 'back button showing on the monitor');
   expect(/^\$[\d,]+$/.test((await ps.innerText('#totalVal')).trim()), 'no Total Raised amount');
-  if (buyItem && tiles >= items.indexOf(buyItem) + 1) expect(await ps.locator('.tile.sold .ribbon').count() >= 1, 'sold item has no SOLD ribbon');
+  if (buyItem && tiles >= items.indexOf(buyItem) + 1) expect(await ps.locator('.tile.sold .stamp').count() >= 1, 'sold item has no SOLD stamp');
   const totalTxt = (await ps.innerText('#totalVal')).trim();
   await shot(ps, '09-stage');
   await ps.context().close();
   return `${tiles} cards on this page, Total Raised ${totalTxt}`;
 });
 
-await step('Live board tab on a phone opens the board, and Back returns to bidding', async () => {
+await step('Live board tab on a phone stays inside the app, with the bottom menu', async () => {
   await pa.goto(SITE + '#/'); await pa.waitForSelector('.row', { timeout: 15000 });
   await pa.click('.tabs a[data-tab=board]');
-  await pa.waitForSelector('.tile', { timeout: 20000 });
-  expect(/stage\.html\?from=app/.test(pa.url()), `went to ${pa.url()}`);
+  await pa.waitForSelector('.total-card', { timeout: 20000 });
+  expect(/#\/board$/.test(pa.url()), `went to ${pa.url()}`);
+  expect(await pa.locator('.tabs a[data-tab=board]').isVisible(), 'bottom menu missing on the live board');
+  expect(/^\$[\d,]+$/.test((await pa.innerText('.total-card b')).trim()), 'no Total Raised on the phone board');
   const over = await pa.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over <= 1, `live board is ${over}px too wide for the phone`);
-  expect(await pa.locator('.tile').count() === items.length, 'not every item is listed on the phone board');
+  expect(await pa.locator('.bcard').count() === items.length, 'not every item is listed on the phone board');
   await shot(pa, '09b-live-board-phone', true);
-  await pa.click('.backbtn');
-  await pa.waitForSelector('.row', { timeout: 15000 });
-  return 'there and back';
+  await pa.click('.tabs a[data-tab=items]');
+  await pa.waitForSelector('.row-no', { timeout: 15000 });
+  return 'board, then back to Items with the menu';
+});
+
+await step('Every item has an Item ID like CD-234, all different', async () => {
+  const codes = items.map((i) => i.item_code);
+  const bad = codes.filter((c) => !/^[A-Z]{2}-\d{3}$/.test(c || ''));
+  expect(!bad.length, `bad Item IDs: ${bad.join(', ') || '(missing)'}`);
+  expect(new Set(codes).size === codes.length, 'two items share an Item ID');
+  const shown = (await pa.locator('.row-no').first().innerText()).trim();
+  expect(/^[A-Z]{2}-\d{3}$/.test(shown), `bidder screen shows "${shown}" instead of an Item ID`);
+  return `${codes.length} IDs, e.g. ${codes[0]}`;
 });
 
 for (const [label, vp] of [['iPhone SE 375×667', { width: 375, height: 667 }], ['iPhone 15 Pro Max 430×932', { width: 430, height: 932 }], ['Android 412×915', { width: 412, height: 915 }]]) {

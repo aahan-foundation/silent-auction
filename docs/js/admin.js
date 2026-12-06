@@ -134,32 +134,99 @@
     const items = S.items;
     $('#tabBody').innerHTML = `
       <div class="toolbar"><button class="btn btn-primary" id="add">+ Add item</button><span class="sp"></span>
-        <span class="muted small">${items.length} item${items.length === 1 ? '' : 's'} · hidden items don't show to bidders</span></div>
-      <div class="tw"><table><thead><tr><th></th><th>#</th><th>Title</th><th class="r">Start</th><th class="r">Step</th><th class="r">Buy now</th><th class="r">Current</th><th class="r">Bids</th><th>Status</th><th></th></tr></thead>
-      <tbody>${items.map((i) => {
+        <span class="muted small">${items.length} item${items.length === 1 ? '' : 's'} · drag ⠿ or use ↑ ↓ to change the order · bidders see the Item ID</span></div>
+      <div class="tw"><table><thead><tr><th></th><th>Order</th><th></th><th>Item ID</th><th>Title</th><th class="r">Start</th><th class="r">Step</th><th class="r">Buy now</th><th class="r">Current</th><th class="r">Bids</th><th>Status</th><th></th></tr></thead>
+      <tbody id="itemRows">${items.map((i, k) => {
         const L = A.live(i), st = A.itemStatus(i, null);
-        return `<tr class="${i.active ? '' : 'inactive'}">
+        return `<tr class="${i.active ? '' : 'inactive'}" data-id="${i.id}">
+          <td class="drag" draggable="true" title="Drag to move">⠿</td>
+          <td class="num" style="white-space:nowrap"><b>${esc(i.item_no)}</b>
+            <button class="arrow" data-up="${i.id}" ${k === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="arrow" data-down="${i.id}" ${k === items.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button></td>
           <td>${i.images && i.images[0] ? `<img class="tthumb" src="${esc(i.images[0])}" alt="">` : '<div class="tthumb"></div>'}</td>
-          <td>${esc(i.item_no)}</td><td><b>${esc(i.title)}</b>${i.donor ? `<div class="muted small">${esc(i.donor)}</div>` : ''}</td>
+          <td><span class="code">${esc(i.item_code || '—')}</span></td>
+          <td><b>${esc(i.title)}</b>${i.donor ? `<div class="muted small">${esc(i.donor)}</div>` : ''}</td>
           <td class="r num">${money(i.starting_bid)}</td><td class="r num">${money(i.min_increment)}</td><td class="r num">${i.buy_now ? money(i.buy_now) : '—'}</td>
           <td class="r num"><b>${L.current != null ? money(L.current) : '—'}</b>${L.leader ? `<div class="muted small">#${esc(L.leader)}</div>` : ''}</td>
           <td class="r num">${L.count}</td>
           <td>${i.active ? `<span class="chip chip-${st.key}">${esc(st.label)}</span>` : '<span class="chip chip-closed">Hidden</span>'}</td>
-          <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button> <button class="btn btn-ghost btn-sm" data-copyitem="${i.id}">Copy</button> <button class="btn btn-ghost btn-sm" data-del="${i.id}" style="color:var(--red)">Delete</button></td></tr>`;
-      }).join('') || `<tr><td colspan="10" class="muted" style="text-align:center;padding:30px">No items yet. Click “Add item”.</td></tr>`}</tbody></table></div>`;
+          <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button> <button class="btn btn-ghost btn-sm" data-copyitem="${i.id}">Copy</button> <button class="btn btn-ghost btn-sm" data-hist="${i.id}">History</button> <button class="btn btn-ghost btn-sm" data-del="${i.id}" style="color:var(--red)">Delete</button></td></tr>`;
+      }).join('') || `<tr><td colspan="12" class="muted" style="text-align:center;padding:30px">No items yet. Click “Add item”.</td></tr>`}</tbody></table></div>`;
     $('#add').onclick = () => editItem(null);
     $$('[data-edit]').forEach((b) => (b.onclick = () => editItem(S.itemsById.get(Number(b.dataset.edit)))));
     $$('[data-del]').forEach((b) => (b.onclick = () => deleteItem(S.itemsById.get(Number(b.dataset.del)))));
     $$('[data-copyitem]').forEach((b) => (b.onclick = () => editItem(null, { copyFrom: S.itemsById.get(Number(b.dataset.copyitem)) })));
+    $$('[data-hist]').forEach((b) => (b.onclick = () => showHistory(S.itemsById.get(Number(b.dataset.hist)))));
+    const ids = () => S.items.map((i) => i.id);
+    const move = (id, delta) => {
+      const order = ids(), k = order.indexOf(id), j = k + delta;
+      if (k < 0 || j < 0 || j >= order.length) return;
+      [order[k], order[j]] = [order[j], order[k]];
+      saveOrder(order);
+    };
+    $$('[data-up]').forEach((b) => (b.onclick = () => move(Number(b.dataset.up), -1)));
+    $$('[data-down]').forEach((b) => (b.onclick = () => move(Number(b.dataset.down), 1)));
+    // drag and drop rows (by the ⠿ handle)
+    let dragId = null;
+    $$('#itemRows .drag').forEach((h) => {
+      h.addEventListener('dragstart', (e) => { dragId = Number(h.parentElement.dataset.id); h.parentElement.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragId)); });
+      h.addEventListener('dragend', () => { h.parentElement.classList.remove('dragging'); $$('#itemRows tr').forEach((r) => r.classList.remove('drop-above', 'drop-below')); });
+    });
+    $$('#itemRows tr[data-id]').forEach((row) => {
+      row.addEventListener('dragover', (e) => {
+        if (dragId == null) return; e.preventDefault();
+        const r = row.getBoundingClientRect(), below = e.clientY > r.top + r.height / 2;
+        $$('#itemRows tr').forEach((x) => x.classList.remove('drop-above', 'drop-below'));
+        row.classList.add(below ? 'drop-below' : 'drop-above');
+      });
+      row.addEventListener('drop', (e) => {
+        e.preventDefault(); if (dragId == null) return;
+        const target = Number(row.dataset.id), below = row.classList.contains('drop-below');
+        const order = ids().filter((x) => x !== dragId);
+        let at = order.indexOf(target); if (below) at += 1;
+        order.splice(at, 0, dragId); dragId = null;
+        saveOrder(order);
+      });
+    });
+  }
+
+  // Save a new order; item numbers become 1, 2, 3... (Item IDs never change).
+  let orderConfirmed = false;
+  async function saveOrder(order) {
+    if (order.join(',') === S.items.map((i) => i.id).join(',')) return renderItems();
+    if (A.phase() !== 'before' && !orderConfirmed) {
+      const ok = await confirmBox('Change the order?', 'Bidding has already opened. Phones and the stage will show items in the new order. Item IDs stay the same.', 'Change order', false);
+      if (!ok) return renderItems();
+      orderConfirmed = true;
+    }
+    const { error } = await A.sb.rpc('admin_reorder', { p_ids: order });
+    if (error) { A.toast(A.errMsg(error), 'err'); return renderItems(); }
+    A.toast('Order saved.', 'ok'); await A.refresh(true); renderTab();
+  }
+
+  // Bid history for one item, newest first.
+  function showHistory(item) {
+    const L = A.live(item);
+    const list = Array.from(S.bids.values()).filter((b) => b.item_id === item.id).sort((a, b) => b.id - a.id);
+    const top = L.bids[0];
+    sheet(`<h2>Bid history</h2>
+      <p class="muted" style="margin:0 0 12px"><span class="code">${esc(A.code(item))}</span> ${esc(item.title)} · ${list.length} bid${list.length === 1 ? '' : 's'}${L.sold ? ' · <b>bought with Buy Now</b>' : ''}</p>
+      ${list.length ? `<div class="tw"><table><thead><tr><th>Time</th><th>Bidder</th><th class="r">Amount</th></tr></thead><tbody>
+        ${list.map((b) => { const bd = bidderByNo(b.bidder_no); return `<tr${top && b.id === top.id ? ' style="background:var(--green-soft)"' : ''}><td class="small">${esc(A.fmtTime(b.created_at, true))}</td>
+          <td>#${esc(b.bidder_no)} <span class="muted small">${esc(bd ? bd.name : '')}</span></td>
+          <td class="r num"><b>${money(b.amount)}</b>${b.is_buy_now ? ' <span class="chip chip-buy">Buy now</span>' : ''}${top && b.id === top.id ? ` <span class="chip chip-win">${A.phase() === 'closed' || L.sold ? 'Winner' : 'Leading'}</span>` : ''}</td></tr>`; }).join('')}
+      </tbody></table></div>` : '<p class="muted">No bids yet.</p>'}
+      <button class="btn btn-ghost btn-block" id="closeH" style="margin-top:14px">Close</button>`, (ov, close) => { $('#closeH', ov).onclick = close; }, true);
   }
 
   async function deleteItem(item) {
     const L = A.live(item);
-    const ok = await confirmBox('Delete item?', `Delete <b>#${esc(item.item_no)} ${esc(item.title)}</b>?${L.count ? ` Its <b>${L.count} bid${L.count > 1 ? 's' : ''}</b> will be deleted too.` : ''} This can't be undone. To just hide it from bidders, use Edit and untick “Show to bidders”.`, 'Delete item', true);
+    const ok = await confirmBox('Delete item?', `Delete <b>${esc(A.code(item))} ${esc(item.title)}</b>?${L.count ? ` Its <b>${L.count} bid${L.count > 1 ? 's' : ''}</b> will be deleted too.` : ''} This can't be undone. To just hide it from bidders, use Edit and untick “Show to bidders”.`, 'Delete item', true);
     if (!ok) return;
     const { error } = await A.sb.from('items').delete().eq('id', item.id);
     if (error) return A.toast(A.errMsg(error), 'err');
     removeImages(item.images || []);
+    // close the gap in the numbering (1, 2, 3...)
+    await A.sb.rpc('admin_reorder', { p_ids: S.items.filter((i) => i.id !== item.id).map((i) => i.id) });
     A.toast('Item deleted.', 'ok'); A.refresh(true);
   }
 
@@ -201,15 +268,13 @@
     const it = item || { item_no: nextNo, title: '', description: '', donor: '', starting_bid: '', min_increment: 5, buy_now: '', images: [], active: true };
     let images = (it.images || []).slice();
     const removed = [];
-    sheet(`<h2>${isNew ? (copyFrom ? 'Copy item' : 'Add item') : 'Edit item #' + esc(it.item_no)}</h2>
+    sheet(`<h2>${isNew ? (copyFrom ? 'Copy item' : 'Add item') : 'Edit item ' + esc(A.code(it))}</h2>
+      <p class="muted small" style="margin:0">${isNew ? `Goes to the end of the list (position ${nextNo}). The Item ID is assigned automatically when you save.` : `Item ID <b>${esc(it.item_code || '—')}</b> · position ${esc(it.item_no)} (change the order in the Items list)`}</p>
       <form id="itf" novalidate style="margin-top:14px">
         ${isNew && S.items.length ? `<label class="field"><span>Start from an existing item (optional)</span>
-          <select class="input" id="srcSel"><option value="">— Blank item —</option>${S.items.map((x) => `<option value="${x.id}" ${copyFrom && copyFrom.id === x.id ? 'selected' : ''}>#${esc(x.item_no)} ${esc(x.title)}</option>`).join('')}</select>
+          <select class="input" id="srcSel"><option value="">— Blank item —</option>${S.items.map((x) => `<option value="${x.id}" ${copyFrom && copyFrom.id === x.id ? 'selected' : ''}>${esc(A.code(x))} ${esc(x.title)}</option>`).join('')}</select>
           <div class="tiny muted" style="margin-top:4px">Copies the title, description, donor, prices and photos (as separate copies). Bids are never copied.</div></label>` : ''}
-        <div class="grid3">
-          <label class="field"><span>Item #</span><input class="input" name="item_no" type="number" min="1" value="${esc(it.item_no)}" required></label>
-          <label class="field" style="grid-column:span 2"><span>Title</span><input class="input" name="title" maxlength="200" value="${esc(it.title)}" required></label>
-        </div>
+        <label class="field"><span>Title</span><input class="input" name="title" maxlength="200" value="${esc(it.title)}" required></label>
         <label class="field"><span>Description</span><textarea class="input" name="description">${esc(it.description)}</textarea></label>
         <label class="field"><span>Donated by (optional)</span><input class="input" name="donor" value="${esc(it.donor)}"></label>
         <div class="grid3">
@@ -263,7 +328,7 @@
         f.starting_bid.value = src ? src.starting_bid : '';
         f.min_increment.value = src ? src.min_increment : 5;
         f.buy_now.value = src && src.buy_now != null ? src.buy_now : '';
-        f.item_no.value = nextNo; f.active.checked = true;
+        f.active.checked = true;
         drawImgs();
         const srcImgs = src ? (src.images || []).filter(Boolean).slice(0, 3) : [];
         if (!srcImgs.length) return;
@@ -287,12 +352,11 @@
         e.preventDefault();
         const f = e.target, err = $('#ierr', ov);
         const row = {
-          item_no: parseInt(f.item_no.value, 10), title: f.title.value.trim(), description: f.description.value.trim(),
+          item_no: isNew ? nextNo : it.item_no, title: f.title.value.trim(), description: f.description.value.trim(),
           donor: f.donor.value.trim(), starting_bid: parseInt(f.starting_bid.value, 10), min_increment: parseInt(f.min_increment.value, 10),
           buy_now: f.buy_now.value ? parseInt(f.buy_now.value, 10) : null, images, active: f.active.checked,
         };
         const problems = [];
-        if (!row.item_no || row.item_no < 1) problems.push('Item # is required.');
         if (!row.title) problems.push('Title is required.');
         if (!row.starting_bid || row.starting_bid < 1) problems.push('Starting bid must be at least $1.');
         if (!row.min_increment || row.min_increment < 1) problems.push('Minimum increment must be at least $1.');
@@ -484,13 +548,13 @@
     const all = Array.from(S.bids.values()).sort((a, b) => b.id - a.id);
     const list = bidFilter ? all.filter((b) => String(b.item_id) === bidFilter) : all;
     $('#tabBody').innerHTML = `
-      <div class="toolbar"><select class="input" id="bf"><option value="">All items</option>${S.items.map((i) => `<option value="${i.id}" ${String(i.id) === bidFilter ? 'selected' : ''}>#${esc(i.item_no)} ${esc(i.title)}</option>`).join('')}</select>
+      <div class="toolbar"><select class="input" id="bf"><option value="">All items</option>${S.items.map((i) => `<option value="${i.id}" ${String(i.id) === bidFilter ? 'selected' : ''}>${esc(A.code(i))} ${esc(i.title)}</option>`).join('')}</select>
         <span class="sp"></span><button class="btn btn-ghost btn-sm" id="expBids">Export bids (CSV)</button></div>
       <div class="tw"><table><thead><tr><th>Time</th><th>Item</th><th>Bidder</th><th class="r">Amount</th><th></th></tr></thead><tbody>
       ${list.map((b) => {
         const it = S.itemsById.get(b.item_id), bd = bidderByNo(b.bidder_no), L = it ? A.live(it) : null;
         const leading = L && L.bids[0] && L.bids[0].id === b.id;
-        return `<tr><td class="small">${esc(A.fmtTime(b.created_at, true))}</td><td>#${esc(it ? it.item_no : '?')} ${esc(it ? it.title : '')}</td>
+        return `<tr><td class="small">${esc(A.fmtTime(b.created_at, true))}</td><td><span class="code">${esc(it ? A.code(it) : '?')}</span> ${esc(it ? it.title : '')}</td>
           <td>#${esc(b.bidder_no)} <span class="muted small">${esc(bd ? bd.name : '')}</span></td>
           <td class="r num"><b>${money(b.amount)}</b>${b.is_buy_now ? ' <span class="chip chip-buy">Buy now</span>' : ''}${leading ? ' <span class="chip chip-win">Top</span>' : ''}</td>
           <td class="r"><button class="btn btn-ghost btn-sm" data-delbid="${b.id}" style="color:var(--red)">Delete</button></td></tr>`;
@@ -499,7 +563,7 @@
     $('#expBids').onclick = exportBids;
     $$('[data-delbid]').forEach((btn) => (btn.onclick = async () => {
       const b = S.bids.get(Number(btn.dataset.delbid)), it = S.itemsById.get(b.item_id);
-      const ok = await confirmBox('Delete this bid?', `Delete bidder #${esc(b.bidder_no)}'s bid of <b>${money(b.amount)}</b> on #${esc(it ? it.item_no : '')} ${esc(it ? it.title : '')}? The next highest bid becomes the leader${b.is_buy_now ? ', and the item opens for bidding again' : ''}.`, 'Delete bid', true);
+      const ok = await confirmBox('Delete this bid?', `Delete bidder #${esc(b.bidder_no)}'s bid of <b>${money(b.amount)}</b> on ${esc(it ? A.code(it) : '')} ${esc(it ? it.title : '')}? The next highest bid becomes the leader${b.is_buy_now ? ', and the item opens for bidding again' : ''}.`, 'Delete bid', true);
       if (!ok) return;
       const { error } = await A.sb.rpc('admin_delete_bid', { p_bid_id: b.id });
       if (error) return A.toast(A.errMsg(error), 'err');
@@ -523,21 +587,21 @@
     const list = bidders.filter((b) => !q || `${b.bidder_no} ${b.name} ${b.email} ${b.phone}`.toLowerCase().includes(q));
     $('#tabBody').innerHTML = `
       <div class="toolbar"><input class="input" id="bs" type="search" placeholder="Search name, email, phone or #" value="${esc(bidderSearch)}">
-        <span class="sp"></span><button class="btn btn-ghost btn-sm" id="expRes">Export results (CSV)</button><button class="btn btn-ghost btn-sm" id="expBidders">Export bidders (CSV)</button></div>
+        <span class="sp"></span><button class="btn btn-primary btn-sm" id="expWin">Download winners (Excel)</button><button class="btn btn-ghost btn-sm" id="expBidders">Export bidders (CSV)</button></div>
       <p class="muted small" style="margin-top:-4px">${closed ? 'Final results.' : 'Bidding is not closed yet, so “Winning” shows current leaders.'}</p>
       <div class="tw"><table><thead><tr><th>#</th><th>Name</th><th>Contact</th><th>${closed ? 'Won' : 'Winning'}</th><th class="r">Total</th><th>Paid</th><th>Picked up</th></tr></thead><tbody>
       ${list.map((b) => {
         const w = won.get(b.bidder_no) || [];
         const total = w.reduce((s, r) => s + r.L.current, 0);
         return `<tr><td><b>${esc(b.bidder_no)}</b></td><td>${esc(b.name)}</td><td class="small">${esc(b.email)}<br>${esc(b.phone)}</td>
-          <td class="won-list">${w.map((r) => `#${esc(r.item.item_no)} ${esc(r.item.title)} (${money(r.L.current)})`).join('<br>') || '—'}</td>
+          <td class="won-list">${w.map((r) => `${esc(A.code(r.item))} ${esc(r.item.title)} (${money(r.L.current)})`).join('<br>') || '—'}</td>
           <td class="r num"><b>${total ? money(total) : '—'}</b></td>
           <td><input type="checkbox" class="big" data-paid="${b.id}" ${b.paid ? 'checked' : ''} aria-label="Paid"></td>
           <td><input type="checkbox" class="big" data-pick="${b.id}" ${b.picked_up ? 'checked' : ''} aria-label="Picked up"></td></tr>`;
       }).join('') || '<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">No bidders yet.</td></tr>'}</tbody></table></div>`;
     const bs = $('#bs');
     bs.oninput = () => { bidderSearch = bs.value; const pos = bs.selectionStart; renderCheckout(); const n = $('#bs'); n.focus(); n.setSelectionRange(pos, pos); };
-    $('#expRes').onclick = exportResults;
+    $('#expWin').onclick = exportWinners;
     $('#expBidders').onclick = exportBidders;
     const flag = (attr, col) => $$(`[data-${attr}]`).forEach((c) => (c.onchange = async () => {
       const { error } = await A.sb.from('bidders').update({ [col]: c.checked }).eq('id', c.dataset[attr]);
@@ -561,19 +625,46 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  function exportResults() {
-    const rows = [['Item #', 'Item', 'Status', 'Winning amount', 'Bidder #', 'Name', 'Email', 'Phone', 'Bought with Buy Now', 'Number of bids', 'Paid', 'Picked up']];
-    for (const i of S.items.filter((x) => x.active)) {
-      const L = A.live(i), b = L.leader != null ? bidderByNo(L.leader) : null;
-      rows.push([i.item_no, i.title, L.count ? (A.phase() === 'closed' || L.sold ? 'Won' : 'Leading') : 'No bids', L.current || '', L.leader || '', b ? b.name : '', b ? b.email : '', b ? b.phone : '', L.sold ? 'Yes' : 'No', L.count, b ? (b.paid ? 'Yes' : 'No') : '', b ? (b.picked_up ? 'Yes' : 'No') : '']);
-    }
-    download(`auction-results-${stamp()}.csv`, rows);
+  function exportWinners() {
+    if (!window.XLSXLite) return A.toast('Excel writer did not load. Reload the page.', 'err');
+    const yn = (v) => (v ? 'Yes' : 'No');
+    const res = results().slice().sort((a, b) => a.item.item_no - b.item.item_no);
+    if (!res.length) return A.toast('No winning bids yet.', 'err');
+    const winRows = res.map((r) => {
+      const b = bidderByNo(r.L.leader);
+      return [A.code(r.item), r.item.item_no, r.item.title, r.item.donor || '', Number(r.item.starting_bid) || '', r.L.current,
+        yn(r.L.sold), r.L.leader, b ? b.name : '', b ? b.email : '', b ? b.phone : '', b ? yn(b.paid) : '', b ? yn(b.picked_up) : ''];
+    });
+    const total = res.reduce((s, r) => s + r.L.current, 0);
+    const won = wonBy();
+    const byRows = Array.from(won.entries()).sort((a, b) => a[0] - b[0]).map(([no, w]) => {
+      const b = bidderByNo(no);
+      return [no, b ? b.name : '', b ? b.email : '', b ? b.phone : '',
+        w.slice().sort((x, y) => x.item.item_no - y.item.item_no).map((r) => `${A.code(r.item)} ${r.item.title} (${money(r.L.current)})`).join('\n'),
+        w.length, w.reduce((s, r) => s + r.L.current, 0), b ? yn(b.paid) : '', b ? yn(b.picked_up) : ''];
+    });
+    const blob = XLSXLite.build([
+      { name: 'Winning bids', columns: [
+        { header: 'Item ID', width: 10 }, { header: 'Order', width: 7 }, { header: 'Item', width: 34 }, { header: 'Donor', width: 20 },
+        { header: 'Starting bid', width: 12, money: true }, { header: 'Winning bid', width: 12, money: true }, { header: 'Bought with Buy Now', width: 12 },
+        { header: 'Bidder #', width: 9 }, { header: 'Name', width: 22 }, { header: 'Email', width: 28 }, { header: 'Phone', width: 15 },
+        { header: 'Paid', width: 7 }, { header: 'Picked up', width: 10 }],
+        rows: winRows, total: ['Total', '', `${res.length} item${res.length === 1 ? '' : 's'}`, '', '', total, '', '', '', '', '', '', ''] },
+      { name: 'By bidder', columns: [
+        { header: 'Bidder #', width: 9 }, { header: 'Name', width: 22 }, { header: 'Email', width: 28 }, { header: 'Phone', width: 15 },
+        { header: 'Items won', width: 50, wrap: true }, { header: 'Count', width: 7 }, { header: 'Total due', width: 12, money: true },
+        { header: 'Paid', width: 7 }, { header: 'Picked up', width: 10 }],
+        rows: byRows, total: ['Total', `${byRows.length} winner${byRows.length === 1 ? '' : 's'}`, '', '', '', res.length, total, '', ''] },
+    ]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `auction-winners-${stamp()}.xlsx`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    if (A.phase() !== 'closed') A.toast('Bidding is not closed yet, so this lists current leaders.', 'ok');
   }
   function exportBids() {
-    const rows = [['Time', 'Item #', 'Item', 'Bidder #', 'Name', 'Amount', 'Buy Now']];
+    const rows = [['Time', 'Item ID', 'Item', 'Bidder #', 'Name', 'Amount', 'Buy Now']];
     for (const b of Array.from(S.bids.values()).sort((a, c) => a.id - c.id)) {
       const i = S.itemsById.get(b.item_id), bd = bidderByNo(b.bidder_no);
-      rows.push([new Date(b.created_at).toLocaleString(), i ? i.item_no : '', i ? i.title : '', b.bidder_no, bd ? bd.name : '', b.amount, b.is_buy_now ? 'Yes' : 'No']);
+      rows.push([new Date(b.created_at).toLocaleString(), i ? A.code(i) : '', i ? i.title : '', b.bidder_no, bd ? bd.name : '', b.amount, b.is_buy_now ? 'Yes' : 'No']);
     }
     download(`auction-bids-${stamp()}.csv`, rows);
   }
@@ -582,7 +673,7 @@
     const rows = [['Bidder #', 'Name', 'Email', 'Phone', 'Items won', 'Total', 'Paid', 'Picked up', 'Joined']];
     for (const b of bidders) {
       const w = won.get(b.bidder_no) || [];
-      rows.push([b.bidder_no, b.name, b.email, b.phone, w.map((r) => `#${r.item.item_no} ${r.item.title}`).join('; '), w.reduce((s, r) => s + r.L.current, 0), b.paid ? 'Yes' : 'No', b.picked_up ? 'Yes' : 'No', new Date(b.created_at).toLocaleString()]);
+      rows.push([b.bidder_no, b.name, b.email, b.phone, w.map((r) => `${A.code(r.item)} ${r.item.title}`).join('; '), w.reduce((s, r) => s + r.L.current, 0), b.paid ? 'Yes' : 'No', b.picked_up ? 'Yes' : 'No', new Date(b.created_at).toLocaleString()]);
     }
     download(`auction-bidders-${stamp()}.csv`, rows);
   }
