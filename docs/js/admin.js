@@ -145,11 +145,12 @@
           <td class="r num"><b>${L.current != null ? money(L.current) : '—'}</b>${L.leader ? `<div class="muted small">#${esc(L.leader)}</div>` : ''}</td>
           <td class="r num">${L.count}</td>
           <td>${i.active ? `<span class="chip chip-${st.key}">${esc(st.label)}</span>` : '<span class="chip chip-closed">Hidden</span>'}</td>
-          <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button> <button class="btn btn-ghost btn-sm" data-del="${i.id}" style="color:var(--red)">Delete</button></td></tr>`;
+          <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit="${i.id}">Edit</button> <button class="btn btn-ghost btn-sm" data-copyitem="${i.id}">Copy</button> <button class="btn btn-ghost btn-sm" data-del="${i.id}" style="color:var(--red)">Delete</button></td></tr>`;
       }).join('') || `<tr><td colspan="10" class="muted" style="text-align:center;padding:30px">No items yet. Click “Add item”.</td></tr>`}</tbody></table></div>`;
     $('#add').onclick = () => editItem(null);
     $$('[data-edit]').forEach((b) => (b.onclick = () => editItem(S.itemsById.get(Number(b.dataset.edit)))));
     $$('[data-del]').forEach((b) => (b.onclick = () => deleteItem(S.itemsById.get(Number(b.dataset.del)))));
+    $$('[data-copyitem]').forEach((b) => (b.onclick = () => editItem(null, { copyFrom: S.itemsById.get(Number(b.dataset.copyitem)) })));
   }
 
   async function deleteItem(item) {
@@ -168,6 +169,17 @@
     if (paths.length) A.sb.storage.from('item-images').remove(paths);
   }
 
+  // Copies a photo into a new, separate file, so deleting one item never removes another item's photos.
+  async function copyPhoto(url) {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error("Couldn't copy one of the photos.");
+    const blob = await r.blob();
+    const path = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await A.sb.storage.from('item-images').upload(path, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw error;
+    return A.sb.storage.from('item-images').getPublicUrl(path).data.publicUrl;
+  }
+
   async function resizeImage(file) {
     const max = 1400;
     let bmp;
@@ -182,14 +194,18 @@
     return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82));
   }
 
-  function editItem(item) {
+  function editItem(item, opts) {
     const isNew = !item;
+    const copyFrom = (opts && opts.copyFrom) || null;
     const nextNo = S.items.reduce((m, i) => Math.max(m, i.item_no), 0) + 1;
     const it = item || { item_no: nextNo, title: '', description: '', donor: '', starting_bid: '', min_increment: 5, buy_now: '', images: [], active: true };
     let images = (it.images || []).slice();
     const removed = [];
-    sheet(`<h2>${isNew ? 'Add item' : 'Edit item #' + esc(it.item_no)}</h2>
+    sheet(`<h2>${isNew ? (copyFrom ? 'Copy item' : 'Add item') : 'Edit item #' + esc(it.item_no)}</h2>
       <form id="itf" novalidate style="margin-top:14px">
+        ${isNew && S.items.length ? `<label class="field"><span>Start from an existing item (optional)</span>
+          <select class="input" id="srcSel"><option value="">— Blank item —</option>${S.items.map((x) => `<option value="${x.id}" ${copyFrom && copyFrom.id === x.id ? 'selected' : ''}>#${esc(x.item_no)} ${esc(x.title)}</option>`).join('')}</select>
+          <div class="tiny muted" style="margin-top:4px">Copies the title, description, donor, prices and photos (as separate copies). Bids are never copied.</div></label>` : ''}
         <div class="grid3">
           <label class="field"><span>Item #</span><input class="input" name="item_no" type="number" min="1" value="${esc(it.item_no)}" required></label>
           <label class="field" style="grid-column:span 2"><span>Title</span><input class="input" name="title" maxlength="200" value="${esc(it.title)}" required></label>
@@ -233,7 +249,40 @@
           } catch (err) { A.toast(A.errMsg(err), 'err'); }
         }
       };
-      $('#cancel', ov).onclick = () => { removeImages(uploaded); close(); };
+      // ----- start from an existing item -----
+      let copyRun = 0;
+      const fillFrom = async (src) => {
+        const run = ++copyRun, f = $('#itf', ov), save = $('#save', ov);
+        // drop photos copied for an earlier choice
+        const old = images.filter((u) => uploaded.includes(u));
+        images = images.filter((u) => !uploaded.includes(u)); removeImages(old);
+        uploaded.splice(0, uploaded.length, ...uploaded.filter((u) => !old.includes(u)));
+        f.title.value = src ? `${src.title} (copy)` : '';
+        f.description.value = src ? src.description || '' : '';
+        f.donor.value = src ? src.donor || '' : '';
+        f.starting_bid.value = src ? src.starting_bid : '';
+        f.min_increment.value = src ? src.min_increment : 5;
+        f.buy_now.value = src && src.buy_now != null ? src.buy_now : '';
+        f.item_no.value = nextNo; f.active.checked = true;
+        drawImgs();
+        const srcImgs = src ? (src.images || []).filter(Boolean).slice(0, 3) : [];
+        if (!srcImgs.length) return;
+        save.disabled = true;
+        for (let k = 0; k < srcImgs.length; k++) {
+          save.textContent = `Copying photos… ${k + 1} of ${srcImgs.length}`;
+          try {
+            const url = await copyPhoto(srcImgs[k]);
+            if (run !== copyRun || !document.body.contains(ov)) { removeImages([url]); return; }
+            images.push(url); uploaded.push(url); drawImgs();
+          } catch (err) { A.toast(A.errMsg(err), 'err'); }
+        }
+        if (run === copyRun) { save.disabled = false; save.textContent = 'Add item'; }
+      };
+      const srcSel = $('#srcSel', ov);
+      if (srcSel) srcSel.onchange = () => fillFrom(srcSel.value ? S.itemsById.get(Number(srcSel.value)) : null);
+      if (copyFrom) fillFrom(copyFrom);
+
+      $('#cancel', ov).onclick = () => { copyRun++; removeImages(uploaded); close(); };
       $('#itf', ov).onsubmit = async (e) => {
         e.preventDefault();
         const f = e.target, err = $('#ierr', ov);
