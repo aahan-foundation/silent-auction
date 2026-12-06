@@ -89,6 +89,20 @@
   .tabs a.on { color: var(--orange); }
   .tabs .dot { position: absolute; top: 6px; left: calc(50% + 8px); background: var(--red); color: #fff; font-size: 10.5px; font-weight: 800; min-width: 17px; height: 17px; border-radius: 9px; display: grid; place-items: center; padding: 0 4px; }
 
+  /* live board (inside the app) */
+  .total-card { background: var(--text); color: #fff; border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .total-card small { font-size: 12px; letter-spacing: .08em; color: rgba(255,255,255,.72); font-weight: 700; text-transform: uppercase; }
+  .total-card b { font-size: 28px; font-variant-numeric: tabular-nums; }
+  .bcard { position: relative; overflow: hidden; }
+  .bcard.newbid { outline: 3px solid var(--orange); background: #FFF3EA; }
+  .bcard .nb { position: absolute; top: 0; right: 0; background: var(--orange-btn); color: #fff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-bottom-left-radius: 10px; letter-spacing: .05em; }
+  .bcard.sold { background: #FBF6EC; }
+  .bcard.sold .thumb, .bcard.sold .row-body { opacity: .45; }
+  .bcard .stamp { position: absolute; right: 14px; top: 50%; transform: translateY(-50%) rotate(-10deg); background: var(--gold); border: 2px solid var(--text); color: var(--text); font-weight: 900; letter-spacing: .25em; padding: 4px 10px 4px 14px; border-radius: 6px; }
+  .sect { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 18px 2px 6px; }
+  .feed .f { display: flex; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .feed .f b { color: var(--orange-text); }
+  .feed .f span:last-child { white-space: nowrap; color: var(--muted); }
   .bigno { font-size: 64px; font-weight: 800; color: var(--orange-text); text-align: center; letter-spacing: .04em; margin: 6px 0; }
   .summary { display: flex; gap: 10px; margin-bottom: 12px; }
   .summary div { flex: 1; background: #fff; border-radius: 12px; padding: 12px; box-shadow: var(--shadow); text-align: center; }
@@ -115,7 +129,7 @@
   <a href="#/" data-tab="items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Items</a>
   <a href="#/mine" data-tab="mine"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>My Bids<span class="dot hidden" id="outDot"></span></a>
   <a href="#/winners" data-tab="winners"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Winners</a>
-  <a href="stage.html?from=app" data-tab="board"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Live board</a>
+  <a href="#/board" data-tab="board"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Live board</a>
 </nav>
 
 <script src="vendor/supabase.js"></script>

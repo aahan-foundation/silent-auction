@@ -53,19 +53,31 @@
   .b-sold, .b-won { background: var(--gold); color: #141414; }
   .b-none { background: rgba(255,255,255,.1); color: var(--s-dim); }
   .tile .img { position: relative; overflow: hidden; }
-  .tile.sold { background: #2B2418; border-color: rgba(251,218,141,.45); }
-  .tile.sold .amt { color: var(--gold); }
-  .tile.sold .img::after { content: ''; position: absolute; inset: 0; background: rgba(20,20,20,.45); }
-  .ribbon { position: absolute; z-index: 2; left: -30%; right: -30%; top: 42%; transform: rotate(-28deg); background: var(--gold); color: #141414;
-            text-align: center; font-weight: 900; letter-spacing: .3em; font-size: 2.2vh; padding: .6vh 0; box-shadow: 0 .4vh 1.2vh rgba(0,0,0,.45); }
-  /* new bid: about 6 seconds of orange pulsing, a NEW BID tag, and the amount pops */
-  .tile.flash { border-color: var(--orange); animation: glow 2s ease-out 3; }
-  @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(249,115,22,.95); } 70% { box-shadow: 0 0 0 1.6vh rgba(249,115,22,0); } 100% { box-shadow: 0 0 0 0 rgba(249,115,22,0); } }
-  .tile.flash .amt { animation: pop .7s ease-out; }
+  /* NEW BID: the whole card turns orange for about 6 seconds, with a banner and a bigger amount */
+  .tile { transition: transform .35s ease, background-color .35s ease, box-shadow .35s ease; }
+  .tile.flash { background: var(--orange); border-color: #FFD6B8; transform: scale(1.04); z-index: 2;
+                box-shadow: 0 0 0 .6vh rgba(249,115,22,.35), 0 0 4vh rgba(249,115,22,.75); animation: glowpulse 1.5s ease-in-out infinite; }
+  @keyframes glowpulse { 50% { box-shadow: 0 0 0 1vh rgba(249,115,22,.15), 0 0 6vh rgba(249,115,22,.9); } }
+  .tile .banner { display: none; }
+  .tile.flash .banner { display: block; position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: #141414; color: var(--orange);
+                font-weight: 900; font-size: 2vh; letter-spacing: .2em; text-align: center; padding: .5vh 0; }
+  .tile.flash .img { margin-top: 3.1vh; height: calc(100% - 3.1vh); }
+  .tile.flash .info { padding-top: 4.3vh; }
+  .tile.flash .no, .tile.flash .t, .tile.flash .who { color: #141414; }
+  .tile.flash .t { -webkit-line-clamp: 1; }
+  .tile.flash .foot { margin-top: auto; }
+  .tile.flash .amt { color: #fff; font-size: 4.4vh; text-shadow: 0 .3vh 1vh rgba(0,0,0,.25); animation: pop .7s ease-out; }
+  .tile.flash .badge { background: #141414; color: var(--orange); }
   @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.25); } 100% { transform: scale(1); } }
-  .newtag { position: absolute; z-index: 3; top: 1vh; left: 1vh; background: var(--orange); color: #141414; font-weight: 900; font-size: 1.4vh;
-            letter-spacing: .08em; padding: .4vh .9vh; border-radius: 99px; box-shadow: 0 .3vh 1vh rgba(0,0,0,.4); animation: blink 1s ease-in-out infinite; }
-  @keyframes blink { 50% { opacity: .55; } }
+  /* SOLD (bought with Buy Now): gold border, dimmed, a big stamp, and who bought it */
+  .tile.sold { border: .5vh solid var(--gold); background: #2B2418; }
+  .tile.sold .img { opacity: .35; }
+  .tile.sold .info { opacity: .6; }
+  .tile .stamp { position: absolute; left: 0; width: 38%; top: 0; bottom: 4.6vh; display: grid; place-items: center; z-index: 3; pointer-events: none; }
+  .tile .stamp span { transform: rotate(-12deg); background: var(--gold); color: #141414; font-weight: 900; font-size: 3.1vh; letter-spacing: .2em;
+                padding: .3vh 1.4vh .3vh 1.8vh; border: .5vh solid #141414; border-radius: 1vh; box-shadow: 0 .6vh 2vh rgba(0,0,0,.5); }
+  .tile .soldto { position: absolute; bottom: 0; left: 0; right: 0; z-index: 4; text-align: center; font-weight: 800; font-size: 1.9vh;
+                color: #141414; background: var(--gold); padding: .8vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { grid-column: 1 / -1; text-align: center; font-size: 3vh; opacity: .6; padding-top: 10vh; }
 
   .pager { position: fixed; right: 2.4vh; bottom: 6.6vh; display: flex; gap: .8vh; align-items: center; }
@@ -79,9 +91,6 @@
   .ticker .run.move { animation: marquee linear infinite; }
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   #fs { position: fixed; bottom: 6.6vh; left: 2.4vh; z-index: 9; opacity: .9; }
-  .backbtn { display: none; flex: none; background: rgba(255,255,255,.1); color: #fff; text-decoration: none; font-weight: 700; border-radius: 10px; padding: 8px 12px; font-size: 15px; white-space: nowrap; }
-  body.from-app .backbtn { display: inline-flex; align-items: center; gap: 6px; }
-  body.from-app #fs { display: none; }
   body.hidecursor { cursor: none; }
 
   /* ---------- phones and small tablets: a scrolling list ---------- */
@@ -89,8 +98,6 @@
     html, body { height: auto; }
     body { overflow: auto; font-size: 15px; display: block; padding-bottom: calc(52px + var(--safe-b)); }
     .hdr { position: sticky; top: 0; z-index: 5; padding: 10px 12px; gap: 10px; border-bottom-width: 3px; }
-    .backbtn .long { display: none; }
-    .backbtn { padding: 8px 10px; }
     .hdr .logo { height: 30px; }
     .ev { display: none; }
     .clock { margin-left: auto; }
@@ -98,8 +105,16 @@
     .totalbar { display: flex; justify-content: center; align-items: baseline; gap: 8px; background: #191919; padding: 7px 12px; border-bottom: 1px solid rgba(255,255,255,.06); }
     .totalbar small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--s-dim); font-weight: 700; }
     .totalbar b { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
-    .ribbon { font-size: 12px; padding: 4px 0; letter-spacing: .25em; }
-    .newtag { font-size: 10px; padding: 3px 7px; top: 6px; left: 6px; }
+    .tile .stamp { bottom: 30px; }
+    .tile .stamp { width: 116px; }
+    .tile .stamp span { font-size: 19px; padding: 2px 8px 2px 11px; border-width: 2px; border-radius: 6px; }
+    .tile .soldto { font-size: 13px; padding: 6px 0; }
+    .tile.sold { border-width: 3px; }
+    .tile.flash { transform: none; }
+    .tile.flash .banner { font-size: 11px; padding: 3px 0; }
+    .tile.flash .img { margin-top: 20px; height: calc(100% - 20px); }
+    .tile.flash .info { padding-top: 26px; }
+    .tile.flash .amt { font-size: 24px; }
     .clock small { font-size: 10.5px; letter-spacing: .08em; }
     .clock b { font-size: 22px; }
     .clock.closed b { font-size: 17px; }
@@ -127,7 +142,6 @@
 <body>
   <button class="btn btn-gold btn-sm" id="fs">Full screen</button>
   <header class="hdr">
-    <a class="backbtn" href="./#/" id="back">← Back<span class="long">&nbsp;to bidding</span></a>
     <img class="logo" src="img/logo-dark.png" alt="Aahan Foundation">
     <div class="ev"><b id="evName">Aahan Foundation Annual Gala 2026 Auction</b><span>Live silent auction</span></div>
     <div class="total"><small>Total Raised</small><b id="totalVal">$0</b></div>
@@ -146,9 +160,6 @@
 (function () {
   const A = Auction, S = A.state, $ = A.$, esc = A.esc, money = A.money;
   if (!A.configured) { $('#grid').innerHTML = A.notConfiguredHtml; return; }
-
-  // Opened from the bidder app (the "Live board" tab): show a way back, hide the monitor-only button.
-  if (new URLSearchParams(location.search).get('from') === 'app') document.body.classList.add('from-app');
 
   $('#fs').onclick = () => { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); };
   document.addEventListener('fullscreenchange', () => $('#fs').classList.toggle('hidden', !!document.fullscreenElement));
@@ -177,20 +188,21 @@
   function tileHtml(item) {
     const L = A.live(item), p = A.phase();
     let badge, cls = '';
-    if (L.sold) { badge = '<span class="badge b-sold">Sold</span>'; cls = 'sold'; }
+    if (L.sold) { badge = ''; cls = 'sold'; }
     else if (p === 'closed') badge = L.count ? '<span class="badge b-won">Won</span>' : '<span class="badge b-none">No bids</span>';
     else if (p === 'before') badge = '<span class="badge b-soon">Opens soon</span>';
     else badge = '<span class="badge b-open">Open</span>';
     const img = item.images && item.images[0];
     const who = L.count ? (L.sold ? `Sold to #${esc(L.leader)}` : `${p === 'closed' ? 'Won by' : 'Leader'} #${esc(L.leader)}`) : 'Starting bid';
     const left = (flashUntil.get(item.id) || 0) - Date.now();
-    const flashing = left > 0;
+    const flashing = !L.sold && left > 0;
     // keep the pulse in step if the card is redrawn mid-flash
     const fstyle = flashing ? ` style="animation-delay:-${((FLASH_MS - left) / 1000).toFixed(2)}s"` : '';
     return `<div class="tile ${cls} ${flashing ? 'flash' : ''}"${fstyle} data-id="${item.id}">
-      ${flashing ? '<span class="newtag">NEW BID</span>' : ''}
-      <div class="img" style="${img ? `background-image:url('${esc(img).replace(/'/g, '%27')}')` : ''}">${img ? '' : '#' + esc(item.item_no)}${L.sold ? '<div class="ribbon">SOLD</div>' : ''}</div>
-      <div class="info">${badge}<div class="t"><span class="no">#${esc(item.item_no)}</span> ${esc(item.title)}</div>
+      <div class="banner">★ NEW BID ★</div>
+      ${L.sold ? `<div class="stamp"><span>SOLD</span></div><div class="soldto">Bought by #${esc(L.leader)} for ${money(L.current)}</div>` : ''}
+      <div class="img" style="${img ? `background-image:url('${esc(img).replace(/'/g, '%27')}')` : ''}">${img ? '' : esc(A.code(item))}</div>
+      <div class="info">${badge}<div class="t"><span class="no">${esc(A.code(item))}</span> ${esc(item.title)}</div>
         <div class="foot"><div class="amt">${money(L.current != null ? L.current : item.starting_bid)}</div><div class="who">${who}</div></div></div></div>`;
   }
 
@@ -239,7 +251,7 @@
     const recent = Array.from(S.bids.values()).sort((a, b) => b.id - a.id).slice(0, 12);
     const parts = recent.map((b) => {
       const it = S.itemsById.get(b.item_id);
-      return `<span>Bidder <b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'bid'} <b>${money(b.amount)}</b> on #${esc(it ? it.item_no : '')} ${esc(it ? it.title : '')}</span>`;
+      return `<span>Bidder <b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'bid'} <b>${money(b.amount)}</b> on ${esc(it ? A.code(it) : '')} ${esc(it ? it.title : '')}</span>`;
     });
     const html = parts.length ? parts.join('') : '<span>Bids will appear here as they come in.</span>';
     if (html === lastTicker) return;
@@ -262,7 +274,7 @@
         if (until <= now) {
           flashUntil.delete(id);
           const t = document.querySelector(`.tile[data-id="${id}"]`);
-          if (t) { t.classList.remove('flash'); t.style.animationDelay = ''; const tag = t.querySelector('.newtag'); if (tag) tag.remove(); }
+          if (t) { t.classList.remove('flash'); t.style.animationDelay = ''; }
         }
       }
       return;

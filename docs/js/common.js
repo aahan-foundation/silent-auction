@@ -13,6 +13,8 @@
   // ---------- small helpers ----------
   A.esc = (s) =>
     String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // The Item ID bidders see (e.g. KR-482). Falls back to the order number until the database has IDs.
+  A.code = (item) => (item && item.item_code) || (item ? '#' + item.item_no : '');
   A.money = (n) => (n == null ? '—' : '$' + Number(n).toLocaleString('en-US'));
   A.$ = (sel, root) => (root || document).querySelector(sel);
   A.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));

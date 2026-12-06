@@ -21,10 +21,12 @@ A short-term silent auction website. Static pages in `docs/` (published by GitHu
 ## Layout
 
 - `docs/index.html` + `docs/js/bidder.js`: bidder app (mobile-first)
-- `docs/stage.html`: stage dashboard / live board (dark theme; 4 fixed-height cards per row with page flips on a monitor, a scrolling list on phones; `?from=app` adds a Back button)
+- `docs/stage.html`: stage dashboard for the monitor (dark theme; 4 fixed-height cards per row with page flips; NEW BID flash and SOLD stamp). Phones use the in-app Live board (`#/board` in the bidder app)
 - `docs/admin.html` + `docs/js/admin.js`: admin panel (Supabase email/password login, only emails in `public.admins`)
 - `docs/js/common.js`: data layer (polls every 3 s; stage/admin also use realtime)
+- `docs/js/xlsx.js`: tiny .xlsx writer for the admin "Download winners (Excel)" button
 - `docs/print.html`: printable QR table cards
 - `docs/config.js`: public Supabase URL + publishable key, written by `scripts/set-config.sh`
 - `supabase/schema.sql`: tables, row-level security, bidding functions (safe to re-run); `add-admin.sql`; `check.sql` (read-only); `updates/` numbered SQL updates the owner runs once
 - Bidding always follows the open and close times; test mode is only a practice label (banner, tests allowed)
+- Items have an `item_no` (order only, set by drag/arrows in admin via `admin_reorder`) and an automatic, never-changing `item_code` like `CD-234` that bidders and the stage see

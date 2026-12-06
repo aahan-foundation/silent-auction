@@ -7,6 +7,8 @@
   let route = { name: 'items' };
   let search = '';
   let prevLeader = new Map();  // item_id -> leader (for outbid alerts)
+  const FLASH_MS = 6000;
+  const flashUntil = new Map(); // item_id -> when its NEW BID highlight ends (Live board)
 
   try { me = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { me = null; }
   const saveMe = (m) => { me = m; try { m ? localStorage.setItem(KEY, JSON.stringify(m)) : localStorage.removeItem(KEY); } catch (e) {} };
@@ -49,6 +51,7 @@
     if (m) return { name: 'item', id: Number(m[1]) };
     if (h.startsWith('mine')) return { name: 'mine' };
     if (h.startsWith('winners')) return { name: 'winners' };
+    if (h.startsWith('board')) return { name: 'board' };
     return { name: 'items' };
   }
   window.addEventListener('hashchange', () => { route = parseRoute(); render(true); window.scrollTo(0, 0); });
@@ -59,13 +62,14 @@
     if (route.name === 'item') return renderItem(full);
     if (route.name === 'mine') return renderMine();
     if (route.name === 'winners') return renderWinners();
+    if (route.name === 'board') return renderBoard();
     return renderItems(full);
   }
 
   // ---------- items list ----------
   function thumbHtml(item) {
     const src = item.images && item.images[0];
-    return src ? `<img class="thumb" src="${esc(src)}" alt="" loading="lazy">` : `<div class="thumb ph">#${esc(item.item_no)}</div>`;
+    return src ? `<img class="thumb" src="${esc(src)}" alt="" loading="lazy">` : `<div class="thumb ph">${esc(A.code(item))}</div>`;
   }
   function chipHtml(st) { return `<span class="chip chip-${st.key}">${esc(st.label)}</span>`; }
 
@@ -76,7 +80,7 @@
     return `<a class="row" href="#/item/${item.id}">
       ${thumbHtml(item)}
       <div class="row-body">
-        <div class="row-no">#${esc(item.item_no)}</div>
+        <div class="row-no">${esc(A.code(item))}</div>
         <div class="row-title">${esc(item.title)}</div>
         <div class="row-foot">
           <div class="row-price"><small>${priceLabel}</small><b class="num">${money(price)}</b></div>
@@ -110,7 +114,7 @@
     const closedNow = A.phase() === 'closed';
     const biddable = activeItems().filter((i) => closedNow || !A.live(i).sold);
     const items = biddable.filter((i) => {
-      const hay = `${i.item_no} ${i.title} ${i.description} ${i.donor}`.toLowerCase();
+      const hay = `${A.code(i)} ${i.title} ${i.description} ${i.donor}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
     const soldCount = activeItems().length - biddable.length;
@@ -135,9 +139,9 @@
           <div class="gallery">${imgs.length
             ? `<div class="slides" id="slides">${imgs.map((s) => `<img src="${esc(s)}" alt="${esc(item.title)}">`).join('')}</div>
                ${imgs.length > 1 ? `<div class="dots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}`
-            : `<div class="noimg">#${esc(item.item_no)}</div>`}</div>
+            : `<div class="noimg">${esc(A.code(item))}</div>`}</div>
           <h1>${esc(item.title)}</h1>
-          <div class="row-no">Item #${esc(item.item_no)}</div>
+          <div class="row-no">Item ${esc(A.code(item))}</div>
           ${item.donor ? `<div class="donor">Donated by ${esc(item.donor)}</div>` : ''}
           <div id="dyn"></div>
           ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
@@ -232,7 +236,7 @@
       if (!amount || amount < L.minNext) { A.toast(`The lowest bid you can place is ${money(L.minNext)}.`, 'err'); return; }
       const big = amount >= L.minNext * 3 && amount - L.minNext >= 200;
       sheet(`<h2>Confirm your bid</h2>
-        <p class="muted" style="margin:0 0 14px">#${esc(item.item_no)} · ${esc(item.title)}</p>
+        <p class="muted" style="margin:0 0 14px">${esc(A.code(item))} · ${esc(item.title)}</p>
         <div class="bigno num" style="font-size:44px">${money(amount)}</div>
         ${big ? `<div class="alert alert-gold">That's a lot more than the minimum of ${money(L.minNext)}. Please double-check.</div>` : ''}
         <p class="small muted" style="text-align:center">Bidder #${esc(me.bidder_no)} · Bids can't be taken back.</p>
@@ -254,7 +258,7 @@
   function confirmBuyNow(item) {
     needMe(() => {
       sheet(`<h2>Buy it now?</h2>
-        <p class="muted" style="margin:0 0 14px">#${esc(item.item_no)} · ${esc(item.title)}</p>
+        <p class="muted" style="margin:0 0 14px">${esc(A.code(item))} · ${esc(item.title)}</p>
         <div class="bigno num" style="font-size:44px">${money(item.buy_now)}</div>
         <p class="small" style="text-align:center">This ends bidding on this item for everyone, and it's yours.</p>
         <button class="btn btn-gold btn-block" id="go">Buy now for ${money(item.buy_now)}</button>
@@ -374,12 +378,38 @@
     const rows = items.map((i) => {
       const L = A.live(i), mine = L.leader === myNo() && L.count;
       return `<a class="row" href="#/item/${i.id}" style="${mine ? 'outline:2px solid var(--green)' : ''}">
-        ${thumbHtml(i)}<div class="row-body"><div class="row-no">#${esc(i.item_no)}</div><div class="row-title">${esc(i.title)}</div>
+        ${thumbHtml(i)}<div class="row-body"><div class="row-no">${esc(A.code(i))}</div><div class="row-title">${esc(i.title)}</div>
         <div class="row-foot"><div class="row-price"><small>${L.count ? (L.sold ? 'Sold · Buy Now' : 'Winning bid') : 'No bids'}</small><b class="num">${L.count ? money(L.current) : '—'}</b></div>
         <div class="row-chips">${L.count ? `<span class="chip ${mine ? 'chip-win' : 'chip-sold'}">${mine ? 'You!' : 'Bidder #' + esc(L.leader)}</span>` : ''}</div></div></div></a>`;
     }).join('');
     view.innerHTML = `${closed ? '' : `<div class="alert alert-gold">Final winners appear here when bidding closes at ${esc(A.fmtTime(S.settings.close_at, true))}. Items sold with Buy Now are shown below.</div>`}
       <div class="list">${rows || `<div class="empty">${closed ? 'No items.' : 'Nothing sold yet.'}</div>`}</div>`;
+  }
+
+  // ---------- live board (same view as the stage screen, inside the app) ----------
+  function renderBoard() {
+    const items = activeItems(), p = A.phase(), mine = myNo(), now = Date.now();
+    const total = items.reduce((s, i) => { const L = A.live(i); return s + (L.count ? L.current : 0); }, 0);
+    const cards = items.map((i) => {
+      const L = A.live(i), st = A.itemStatus(i, mine);
+      const flashing = !L.sold && (flashUntil.get(i.id) || 0) > now;
+      const line = L.sold ? `Bought by #${esc(L.leader)} for ${money(L.current)}`
+        : L.count ? `${p === 'closed' ? 'Won by' : 'Leader'} #${esc(L.leader)} · ${L.count} bid${L.count > 1 ? 's' : ''}` : 'Starting bid';
+      return `<a class="row bcard ${L.sold ? 'sold' : ''} ${flashing ? 'newbid' : ''}" href="#/item/${i.id}">
+        ${flashing ? '<span class="nb">NEW BID</span>' : ''}
+        ${thumbHtml(i)}
+        <div class="row-body"><div class="row-no">${esc(A.code(i))}</div><div class="row-title">${esc(i.title)}</div>
+          <div class="row-foot"><div class="row-price"><b class="num">${money(L.current != null ? L.current : i.starting_bid)}</b><small style="text-transform:none;letter-spacing:0;font-size:12.5px">${line}</small></div>
+          ${L.sold ? '' : `<div class="row-chips">${chipHtml(st)}</div>`}</div></div>
+        ${L.sold ? '<span class="stamp">SOLD</span>' : ''}</a>`;
+    }).join('');
+    const recent = Array.from(S.bids.values()).sort((a, b) => b.id - a.id).slice(0, 10).map((b) => {
+      const it = S.itemsById.get(b.item_id);
+      return `<div class="f"><span><b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'on'} ${esc(it ? A.code(it) + ' ' + it.title : '')}</span><span class="num">${money(b.amount)} · ${esc(A.fmtTime(b.created_at))}</span></div>`;
+    }).join('');
+    $('#view').innerHTML = `<div class="total-card"><small>Total Raised</small><b>${money(total)}</b></div>
+      <div class="list">${cards || '<div class="empty">Items will appear here soon.</div>'}</div>
+      <div class="sect">Latest bids</div><div class="feed">${recent || '<div class="muted small" style="padding:8px 2px">No bids yet.</div>'}</div>`;
   }
 
   // ---------- outbid alerts ----------
@@ -389,7 +419,7 @@
       const L = A.live(item);
       const was = prevLeader.get(item.id);
       if (!info.full && was === me.bidder_no && L.leader !== me.bidder_no && L.leader != null) {
-        A.toast(`You've been outbid on #${item.item_no} ${item.title}`, 'err');
+        A.toast(`You've been outbid on ${A.code(item)} ${item.title}`, 'err');
         if (navigator.vibrate) try { navigator.vibrate(200); } catch (e) {}
       }
       prevLeader.set(item.id, L.leader);
@@ -401,10 +431,17 @@
     if (info.tick) {
       const p = A.phase();
       if (p !== lastPhase) { lastPhase = p; render(false); } else renderHeader();
+      // end NEW BID highlights on the Live board
+      if (route.name === 'board') {
+        let ended = false; const now = Date.now();
+        for (const [id, until] of flashUntil) if (until <= now) { flashUntil.delete(id); ended = true; }
+        if (ended) renderBoard();
+      }
       return;
     }
     lastPhase = A.phase();
     if (!info.changed && !info.offline && !info.reconnected) return;
+    if (!info.full) for (const b of info.newBids || []) flashUntil.set(b.item_id, Date.now() + FLASH_MS);
     checkOutbid(info);
     render(false);
   });
