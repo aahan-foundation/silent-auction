@@ -106,12 +106,17 @@
       ? `<a href="#/mine" style="text-decoration:none"><div class="alert alert-red">You've been outbid on ${out.length} item${out.length > 1 ? 's' : ''}. Tap to bid again →</div></a>`
       : A.phase() === 'before' ? `<div class="alert alert-gold">Look around now. Bidding opens ${esc(A.fmtTime(S.settings.open_at, true))}.</div>` : '';
     const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const items = activeItems().filter((i) => {
+    // Items bought with Buy Now leave the bidding list while bidding runs (they stay in My Bids, Winners and the Live board).
+    const closedNow = A.phase() === 'closed';
+    const biddable = activeItems().filter((i) => closedNow || !A.live(i).sold);
+    const items = biddable.filter((i) => {
       const hay = `${i.item_no} ${i.title} ${i.description} ${i.donor}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
-    $('#itemsList').innerHTML = items.length ? items.map(rowHtml).join('')
-      : `<div class="empty">${activeItems().length ? 'No items match your search.' : 'Items will appear here soon.'}</div>`;
+    const soldCount = activeItems().length - biddable.length;
+    $('#itemsList').innerHTML = (items.length ? items.map(rowHtml).join('')
+      : `<div class="empty">${!activeItems().length ? 'Items will appear here soon.' : !biddable.length ? 'Every item has been sold. Thank you!' : 'No items match your search.'}</div>`)
+      + (soldCount ? `<div class="tiny muted" style="text-align:center;padding:6px 0 2px">${soldCount} item${soldCount > 1 ? 's' : ''} sold with Buy Now. See <a href="#/winners">Winners</a>.</div>` : '');
   }
 
   // ---------- item detail ----------
@@ -158,7 +163,7 @@
       </div>${chipHtml(st)}</div>`;
 
     let body = '';
-    if (L.sold) body = `<div class="alert ${L.leader === myNo() ? 'alert-green' : 'alert-gold'}" style="margin:14px 0 0">${L.leader === myNo() ? 'You bought this item. Thank you!' : 'This item was sold with Buy Now.'}</div>`;
+    if (L.sold) body = `<div class="alert ${L.leader === myNo() ? 'alert-green' : 'alert-gold'}" style="margin:14px 0 0">${L.leader === myNo() ? 'You bought this item. Thank you!' : 'This item was sold with Buy Now, so it\'s closed for bidding.'}</div>`;
     else if (p === 'closed') body = `<div class="alert ${L.leader === myNo() && L.count ? 'alert-green' : 'alert-gold'}" style="margin:14px 0 0">${L.leader === myNo() && L.count ? 'You won this item! Please visit the checkout table.' : 'Bidding has closed.'}</div>`;
     else if (p === 'before') body = `<div class="alert alert-gold" style="margin:14px 0 0">Bidding opens ${esc(A.fmtTime(S.settings.open_at, true))}.</div>`;
     else if (L.leader === myNo() && me) body = `<div class="alert alert-green" style="margin:14px 0 0">You're the highest bidder. We'll show it here if someone outbids you.</div>`;

@@ -21,6 +21,12 @@
   .ev { flex: 1; min-width: 0; border-left: .2vh solid rgba(255,255,255,.14); padding-left: 2.4vh; }
   .ev b { display: block; font-size: 3vh; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ev span { font-size: 1.8vh; color: var(--orange); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .total { text-align: right; flex: none; padding-right: 2.4vh; margin-right: .4vh; border-right: .2vh solid rgba(255,255,255,.14); }
+  .total small { display: block; font-size: 1.7vh; text-transform: uppercase; letter-spacing: .12em; color: var(--s-dim); font-weight: 700; }
+  .total b { font-size: 5.8vh; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; color: #fff; display: inline-block; }
+  .total b.bump { animation: bump .8s ease-out; }
+  @keyframes bump { 0% { transform: scale(1); color: #fff; } 30% { transform: scale(1.12); color: var(--gold); } 100% { transform: scale(1); color: #fff; } }
+  .totalbar { display: none; }
   .clock { text-align: right; flex: none; }
   .clock small { display: block; font-size: 1.7vh; text-transform: uppercase; letter-spacing: .12em; color: var(--s-dim); font-weight: 700; }
   .clock b { font-size: 5.8vh; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; color: var(--orange); }
@@ -46,10 +52,20 @@
   .b-soon { background: rgba(251,218,141,.16); color: var(--gold); }
   .b-sold, .b-won { background: var(--gold); color: #141414; }
   .b-none { background: rgba(255,255,255,.1); color: var(--s-dim); }
-  .tile.sold { background: #2B2418; border-color: rgba(251,218,141,.35); }
+  .tile .img { position: relative; overflow: hidden; }
+  .tile.sold { background: #2B2418; border-color: rgba(251,218,141,.45); }
   .tile.sold .amt { color: var(--gold); }
-  .tile.flash { border-color: var(--orange); animation: glow 2.2s ease-out; }
-  @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(249,115,22,.9); transform: scale(1.02); } 100% { box-shadow: 0 0 0 2.4vh rgba(249,115,22,0); transform: scale(1); } }
+  .tile.sold .img::after { content: ''; position: absolute; inset: 0; background: rgba(20,20,20,.45); }
+  .ribbon { position: absolute; z-index: 2; left: -30%; right: -30%; top: 42%; transform: rotate(-28deg); background: var(--gold); color: #141414;
+            text-align: center; font-weight: 900; letter-spacing: .3em; font-size: 2.2vh; padding: .6vh 0; box-shadow: 0 .4vh 1.2vh rgba(0,0,0,.45); }
+  /* new bid: about 6 seconds of orange pulsing, a NEW BID tag, and the amount pops */
+  .tile.flash { border-color: var(--orange); animation: glow 2s ease-out 3; }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(249,115,22,.95); } 70% { box-shadow: 0 0 0 1.6vh rgba(249,115,22,0); } 100% { box-shadow: 0 0 0 0 rgba(249,115,22,0); } }
+  .tile.flash .amt { animation: pop .7s ease-out; }
+  @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  .newtag { position: absolute; z-index: 3; top: 1vh; left: 1vh; background: var(--orange); color: #141414; font-weight: 900; font-size: 1.4vh;
+            letter-spacing: .08em; padding: .4vh .9vh; border-radius: 99px; box-shadow: 0 .3vh 1vh rgba(0,0,0,.4); animation: blink 1s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .55; } }
   .empty { grid-column: 1 / -1; text-align: center; font-size: 3vh; opacity: .6; padding-top: 10vh; }
 
   .pager { position: fixed; right: 2.4vh; bottom: 6.6vh; display: flex; gap: .8vh; align-items: center; }
@@ -78,6 +94,12 @@
     .hdr .logo { height: 30px; }
     .ev { display: none; }
     .clock { margin-left: auto; }
+    .hdr .total { display: none; }
+    .totalbar { display: flex; justify-content: center; align-items: baseline; gap: 8px; background: #191919; padding: 7px 12px; border-bottom: 1px solid rgba(255,255,255,.06); }
+    .totalbar small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--s-dim); font-weight: 700; }
+    .totalbar b { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .ribbon { font-size: 12px; padding: 4px 0; letter-spacing: .25em; }
+    .newtag { font-size: 10px; padding: 3px 7px; top: 6px; left: 6px; }
     .clock small { font-size: 10.5px; letter-spacing: .08em; }
     .clock b { font-size: 22px; }
     .clock.closed b { font-size: 17px; }
@@ -108,8 +130,10 @@
     <a class="backbtn" href="./#/" id="back">← Back<span class="long">&nbsp;to bidding</span></a>
     <img class="logo" src="img/logo-dark.png" alt="Aahan Foundation">
     <div class="ev"><b id="evName">Aahan Foundation Annual Gala 2026 Auction</b><span>Live silent auction</span></div>
+    <div class="total"><small>Total Raised</small><b id="totalVal">$0</b></div>
     <div class="clock" id="clock"><small id="clockLbl"></small><b id="clockVal">—</b></div>
   </header>
+  <div class="totalbar"><small>Total Raised</small><b id="totalVal2">$0</b></div>
   <div class="testbar hidden" id="testbar">TEST MODE · practice bids</div>
   <section class="grid" id="grid"></section>
   <div class="pager" id="pager"></div>
@@ -133,7 +157,9 @@
   const COLS = 4, FLIP_MS = 12000;
   const phoneQuery = window.matchMedia('(max-width: 899px)');
   const isPhone = () => phoneQuery.matches;
-  let page = 0, flipTimer = null, flashIds = new Set(), lastTicker = '';
+  const FLASH_MS = 6000;
+  let page = 0, flipTimer = null, lastTicker = '', lastTotal = null;
+  const flashUntil = new Map();   // item id -> time its new-bid flash ends
 
   const activeItems = () => S.items.filter((i) => i.active);
 
@@ -157,8 +183,13 @@
     else badge = '<span class="badge b-open">Open</span>';
     const img = item.images && item.images[0];
     const who = L.count ? (L.sold ? `Sold to #${esc(L.leader)}` : `${p === 'closed' ? 'Won by' : 'Leader'} #${esc(L.leader)}`) : 'Starting bid';
-    return `<div class="tile ${cls} ${flashIds.has(item.id) ? 'flash' : ''}" data-id="${item.id}">
-      <div class="img" style="${img ? `background-image:url('${esc(img).replace(/'/g, '%27')}')` : ''}">${img ? '' : '#' + esc(item.item_no)}</div>
+    const left = (flashUntil.get(item.id) || 0) - Date.now();
+    const flashing = left > 0;
+    // keep the pulse in step if the card is redrawn mid-flash
+    const fstyle = flashing ? ` style="animation-delay:-${((FLASH_MS - left) / 1000).toFixed(2)}s"` : '';
+    return `<div class="tile ${cls} ${flashing ? 'flash' : ''}"${fstyle} data-id="${item.id}">
+      ${flashing ? '<span class="newtag">NEW BID</span>' : ''}
+      <div class="img" style="${img ? `background-image:url('${esc(img).replace(/'/g, '%27')}')` : ''}">${img ? '' : '#' + esc(item.item_no)}${L.sold ? '<div class="ribbon">SOLD</div>' : ''}</div>
       <div class="info">${badge}<div class="t"><span class="no">#${esc(item.item_no)}</span> ${esc(item.title)}</div>
         <div class="foot"><div class="amt">${money(L.current != null ? L.current : item.starting_bid)}</div><div class="who">${who}</div></div></div></div>`;
   }
@@ -180,6 +211,14 @@
       const pages = Math.ceil(activeItems().length / n);
       if (pages > 1) { page = (page + 1) % pages; renderGrid(); }
     }, FLIP_MS);
+  }
+
+  function renderTotal() {
+    const total = activeItems().reduce((sum, i) => { const L = A.live(i); return sum + (L.count ? L.current : 0); }, 0);
+    const txt = money(total);
+    $('#totalVal').textContent = txt; $('#totalVal2').textContent = txt;
+    if (lastTotal !== null && total !== lastTotal) { const b = $('#totalVal'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    lastTotal = total;
   }
 
   function renderClock() {
@@ -216,22 +255,30 @@
   A.onChange((info) => {
     if (info.tick) {
       renderClock();
-      const p = A.phase(); if (p !== lastPhase) { lastPhase = p; renderGrid(); }
+      const p = A.phase(); if (p !== lastPhase) { lastPhase = p; renderGrid(); return; }
+      // end finished flashes without redrawing everything
+      const now = Date.now();
+      for (const [id, until] of flashUntil) {
+        if (until <= now) {
+          flashUntil.delete(id);
+          const t = document.querySelector(`.tile[data-id="${id}"]`);
+          if (t) { t.classList.remove('flash'); t.style.animationDelay = ''; const tag = t.querySelector('.newtag'); if (tag) tag.remove(); }
+        }
+      }
       return;
     }
     if (!info.changed) return;
     lastPhase = A.phase();
     if (info.newBids && info.newBids.length) {
-      for (const b of info.newBids) flashIds.add(b.item_id);
+      for (const b of info.newBids) flashUntil.set(b.item_id, Date.now() + FLASH_MS);
       // jump to the page with the newest bid, and give it a full 12 seconds
       const n = perPage();
       if (n !== Infinity) {
         const idx = activeItems().findIndex((i) => i.id === info.newBids[info.newBids.length - 1].item_id);
         if (idx >= 0) { page = Math.floor(idx / n); startFlips(); }
       }
-      setTimeout(() => { flashIds.clear(); A.$$('.tile.flash').forEach((t) => t.classList.remove('flash')); }, 2300);
     }
-    renderClock(); renderGrid(); renderTicker();
+    renderClock(); renderTotal(); renderGrid(); renderTicker();
   });
 
   let resizeT; window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(renderGrid, 150); });

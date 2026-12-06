@@ -215,7 +215,10 @@ if (buyItem) {
     await pa.waitForFunction(() => /sold with Buy Now/i.test(document.querySelector('#dyn')?.innerText || ''), null, { timeout: 12000 });
     expect(await pa.locator('#placeBid').count() === 0, 'bid button still showing on a sold item');
     await shot(pa, '06-sold', true);
-    return `item #${buyItem.item_no}`;
+    // a sold item leaves the bidding list on phones
+    await pa.goto(SITE + '#/'); await pa.waitForSelector('#itemsList', { timeout: 10000 });
+    await pa.waitForFunction((t) => ![...document.querySelectorAll('.row-title')].some((e) => e.textContent.trim() === t), buyItem.title, { timeout: 8000 });
+    return `item #${buyItem.item_no}, and it left the bidding list`;
   });
 } else skip('Buy Now sells the item and everyone sees SOLD', 'no unsold item with a Buy Now price; add one and run again');
 
@@ -227,6 +230,7 @@ await step('My Bids page shows A\'s items', async () => {
 
 await step('Winners page loads', async () => {
   await pa.goto(SITE + '#/winners'); await pa.waitForSelector('#view .list, #view .alert', { timeout: 10000 });
+  if (buyItem) expect((await pa.innerText('#view')).includes(buyItem.title), 'sold item missing from Winners');
   await shot(pa, '08-winners', true);
 });
 
@@ -241,10 +245,12 @@ await step('Stage screen (monitor): logo, countdown, 4 cards per row', async () 
   expect(await ps.evaluate(() => { const i = document.querySelector('.hdr .logo'); return !!i && i.complete && i.naturalWidth > 0; }), 'logo did not load');
   expect(/closes in|opens in|closed/i.test(await ps.innerText('#clock')), 'no countdown');
   expect(await ps.locator('.backbtn').isHidden(), 'back button showing on the monitor');
-  if (buyItem && tiles >= items.indexOf(buyItem) + 1) expect(await ps.locator('.tile.sold').count() >= 1, 'sold item not marked SOLD');
+  expect(/^\$[\d,]+$/.test((await ps.innerText('#totalVal')).trim()), 'no Total Raised amount');
+  if (buyItem && tiles >= items.indexOf(buyItem) + 1) expect(await ps.locator('.tile.sold .ribbon').count() >= 1, 'sold item has no SOLD ribbon');
+  const totalTxt = (await ps.innerText('#totalVal')).trim();
   await shot(ps, '09-stage');
   await ps.context().close();
-  return `${tiles} cards on this page`;
+  return `${tiles} cards on this page, Total Raised ${totalTxt}`;
 });
 
 await step('Live board tab on a phone opens the board, and Back returns to bidding', async () => {
