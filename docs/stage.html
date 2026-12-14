@@ -13,12 +13,11 @@
 <link rel="stylesheet" href="css/app.css">
 <style>
   :root { --s-bg: #141414; --s-panel: #1F1F1F; --s-tile: #222120; --s-tile2: #2A2826; --s-dim: rgba(255,255,255,.68);
-          /* Sizes follow the tighter side of the window, so nothing outgrows it.
+          /* 3 cards per row on landscape screens, 2 on square or portrait ones.
+             Sizes follow the tighter side of the window, so nothing outgrows it.
              --hu: header and ticker (16:9 basis). --u: cards, matched to how many fit across. */
-          --cols: 4; --hu: min(1vh, calc(100vw / 150)); --u: min(1vh, calc(100vw / 177.78));
+          --cols: 3; --hu: min(1vh, calc(100vw / 150)); --u: min(1.35vh, calc(100vw / 133.33));
           --card-h: calc(17 * var(--u)); --gap: calc(1.4 * var(--u)); }
-  @media (min-width: 900px) and (min-aspect-ratio: 21/9) { :root { --cols: 5; --u: min(1vh, calc(100vw / 222)); } }
-  @media (min-width: 900px) and (max-aspect-ratio: 3/2) { :root { --cols: 3; --u: min(1vh, calc(100vw / 133.33)); } }
   @media (min-width: 900px) and (max-aspect-ratio: 1/1) { :root { --cols: 2; --u: min(1vh, calc(100vw / 88.9)); } }
   /* ---------- monitor (default) ---------- */
   html, body { height: 100%; }
@@ -99,7 +98,9 @@
   .ticker .run b { color: var(--orange); }
   .ticker .run.move { animation: marquee linear infinite; }
   @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  #fs { position: fixed; bottom: calc(6.6 * var(--hu)); left: calc(2.4 * var(--hu)); z-index: 9; opacity: .9; }
+  #fs { position: fixed; bottom: calc(6.6 * var(--hu)); left: calc(2.4 * var(--hu)); z-index: 9; opacity: .9;  transition: opacity .4s; }
+  #fs.idle { opacity: 0; pointer-events: none; }
+  body.idle-mouse { cursor: none; }
   body.hidecursor { cursor: none; }
 
   /* ---------- phones and small tablets: a scrolling list ---------- */
@@ -174,6 +175,14 @@
 
   $('#fs').onclick = () => { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); };
   document.addEventListener('fullscreenchange', () => $('#fs').classList.toggle('hidden', !!document.fullscreenElement));
+  // The Full screen button (and the mouse pointer) fade out after 4 s without mouse movement, so they don't cover a card.
+  let idleT = null;
+  const wake = () => {
+    $('#fs').classList.remove('idle'); document.body.classList.remove('idle-mouse');
+    clearTimeout(idleT); idleT = setTimeout(() => { $('#fs').classList.add('idle'); document.body.classList.add('idle-mouse'); }, 4000);
+  };
+  ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, wake, { passive: true }));
+  wake();
   let mouseT; document.addEventListener('mousemove', () => { document.body.classList.remove('hidecursor'); clearTimeout(mouseT); mouseT = setTimeout(() => document.body.classList.add('hidecursor'), 3000); });
 
   const FLIP_MS = 12000;
@@ -192,7 +201,7 @@
     const cs = getComputedStyle(g);
     const avail = g.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const cardH = parseFloat(cs.gridAutoRows) || window.innerHeight * 0.17, gap = parseFloat(cs.rowGap) || 0;
-    const cols = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cols'), 10) || 4;
+    const cols = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cols'), 10) || 3;
     const rows = Math.max(1, Math.floor((avail + gap) / (cardH + gap)));
     return rows * cols;
   }

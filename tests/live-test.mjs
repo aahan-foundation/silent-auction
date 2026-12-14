@@ -264,14 +264,14 @@ await step('Winners page loads', async () => {
   await shot(pa, '08-winners', true);
 });
 
-await step('Stage screen (monitor): logo, countdown, 4 cards per row', async () => {
+await step('Stage screen (monitor): logo, countdown, 3 cards per row', async () => {
   const ps = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); watch(ps, 'Stage');
   await ps.goto(SITE + 'stage.html', { waitUntil: 'networkidle' });
   await ps.waitForSelector('.tile', { timeout: 20000 });
   await ps.waitForTimeout(1500);
   const tiles = await ps.locator('.tile').count();
   const cols = await ps.evaluate(() => getComputedStyle(document.querySelector('#grid')).gridTemplateColumns.split(' ').length);
-  expect(cols === 4, `${cols} cards per row, expected 4`);
+  expect(cols === 3, `${cols} cards per row, expected 3`);
   expect(await ps.evaluate(() => { const i = document.querySelector('.hdr .logo'); return !!i && i.complete && i.naturalWidth > 0; }), 'logo did not load');
   expect(/closes in|opens in|closed/i.test(await ps.innerText('#clock')), 'no countdown');
   expect(/^\$[\d,]+$/.test((await ps.innerText('#totalVal')).trim()), 'no Total Raised amount');
