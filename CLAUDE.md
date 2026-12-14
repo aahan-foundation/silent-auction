@@ -21,7 +21,7 @@ A short-term silent auction website. Static pages in `docs/` (published by GitHu
 ## Layout
 
 - `docs/index.html` + `docs/js/bidder.js`: bidder app (mobile-first)
-- `docs/stage.html`: stage dashboard for the monitor (dark theme; fixed-height cards with page flips: 4 per row on 16:9, 3 or 2 on narrower windows, 5 on ultrawide; sizes follow the tighter side of the window via `--u`/`--hu`; NEW BID flash and SOLD stamp). Phones use the in-app Live board (`#/board` in the bidder app)
+- `docs/stage.html`: stage dashboard for the monitor (dark theme; fixed-height cards with page flips: 3 per row on landscape screens, 2 on square or portrait; sizes follow the tighter side of the window via `--u`/`--hu`; NEW BID flash and SOLD stamp). Phones use the in-app Live board (`#/board` in the bidder app)
 - `docs/admin.html` + `docs/js/admin.js`: admin panel (Supabase email/password login, only emails in `public.admins`)
 - `docs/js/common.js`: data layer (polls every 3 s; stage/admin also use realtime)
 - `docs/js/xlsx.js`: tiny .xlsx writer for the admin "Download winners (Excel)" button
