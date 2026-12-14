@@ -50,7 +50,7 @@
   .tile .img { width: 38%; height: 100%; background: var(--s-tile2) center/cover no-repeat; flex: none; display: grid; place-items: center; color: rgba(255,255,255,.3); font-weight: 900; font-size: calc(3 * var(--u)); }
   .tile .info { flex: 1; min-width: 0; padding: calc(1.2 * var(--u)) calc(1.4 * var(--u)); display: flex; flex-direction: column; position: relative; }
   .tile .info > .badge { position: absolute; bottom: calc(1.3 * var(--u)); right: calc(1.2 * var(--u)); }
-  .tile .no { color: var(--orange); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(1.35 * var(--u)); font-weight: 700; letter-spacing: .06em; margin-top: calc(0.4 * var(--u)); }
+  .tile .cl { color: var(--orange); font-size: calc(1.6 * var(--u)); font-weight: 800; line-height: 1.25; margin-top: calc(0.4 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .t { color: #fff; font-size: calc(1.9 * var(--u)); font-weight: 800; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tile .foot { margin-top: auto; min-width: 0; }
   .tile .amt { white-space: nowrap; overflow: hidden; font-size: calc(3.4 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; color: var(--orange); }
@@ -71,7 +71,7 @@
                 font-weight: 900; font-size: calc(2 * var(--u)); letter-spacing: .2em; text-align: center; padding: calc(0.5 * var(--u)) 0; }
   .tile.flash .img { margin-top: calc(3.1 * var(--u)); height: calc(100% - calc(3.1 * var(--u))); }
   .tile.flash .info { padding-top: calc(4.3 * var(--u)); }
-  .tile.flash .no, .tile.flash .t, .tile.flash .who { color: #141414; }
+  .tile.flash .cl, .tile.flash .t, .tile.flash .who { color: #141414; }
   .tile.flash .t { -webkit-line-clamp: 1; }
   .tile.flash .foot { margin-top: auto; }
   .tile.flash .amt { color: #fff; font-size: calc(4.4 * var(--u)); text-shadow: 0 calc(0.3 * var(--u)) calc(1 * var(--u)) rgba(0,0,0,.25); animation: pop .7s ease-out; }
@@ -135,7 +135,7 @@
     .tile .info { padding: 10px 12px; }
     .tile .info > .badge { bottom: 10px; right: 10px; }
     .tile .t { font-size: 15px; }
-    .tile .no { font-size: 11px; margin-top: 2px; }
+    .tile .cl { font-size: 13px; margin-top: 2px; }
     .tile .who { padding-right: 76px; }
     .tile .amt { font-size: 22px; }
     .tile .who { font-size: 12.5px; margin-top: 3px; }
@@ -222,8 +222,8 @@
     return `<div class="tile ${cls} ${flashing ? 'flash' : ''}"${fstyle} data-id="${item.id}">
       <div class="banner">★ NEW BID ★</div>
       ${L.sold ? `<div class="stamp"><span>SOLD</span></div><div class="soldto">Bought by #${esc(L.leader)} for ${money(L.current)}</div>` : ''}
-      <div class="img" style="${img ? `background-image:url('${esc(img).replace(/'/g, '%27')}')` : ''}">${img ? '' : esc(A.code(item))}</div>
-      <div class="info">${badge}<div class="t">${esc(item.title)}</div><div class="no">${esc(A.code(item))}</div>
+      <div class="img" style="${img ? `background-image:url('${esc(img).replace(/'/g, '%27')}')` : ''}">${img ? '' : A.photoIcon}</div>
+      <div class="info">${badge}<div class="t">${esc(item.title)}</div>${A.line(item) ? `<div class="cl">${esc(A.line(item))}</div>` : ''}
         <div class="foot"><div class="amt">${money(L.current != null ? L.current : item.starting_bid)}</div><div class="who">${who}</div></div></div></div>`;
   }
 
@@ -245,7 +245,20 @@
       let fs = parseFloat(getComputedStyle(el).fontSize), guard = 0;
       while (el.scrollWidth > el.clientWidth + 1 && fs > 9 && guard++ < 40) { fs -= 1; el.style.fontSize = fs + 'px'; }
     });
+    // The custom line shrinks a little (to about 3/4 size) before it ends with "…".
+    // Measured exactly (scrollWidth is rounded, so a fraction of a pixel too wide would still show "…").
+    const tooWide = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width > el.clientWidth - 0.5; };
+    document.querySelectorAll('#grid .cl').forEach((el) => {
+      el.style.fontSize = '';
+      const start = parseFloat(getComputedStyle(el).fontSize), floor = Math.max(10, start * 0.75);
+      let fs = start, guard = 0;
+      while (tooWide(el) && fs > floor && guard++ < 40) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+    });
   }
+
+  // Refit once the web font has loaded (it is wider than the fallback font), and when the window changes size.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitPrices());
+  window.addEventListener('resize', () => fitPrices());
 
   function startFlips() {
     clearInterval(flipTimer);
@@ -284,7 +297,7 @@
     const recent = Array.from(S.bids.values()).sort((a, b) => b.id - a.id).slice(0, 12);
     const parts = recent.map((b) => {
       const it = S.itemsById.get(b.item_id);
-      return `<span>Bidder <b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'bid'} <b>${money(b.amount)}</b> on ${esc(it ? `${it.title} (${A.code(it)})` : '')}</span>`;
+      return `<span>Bidder <b>#${esc(b.bidder_no)}</b> ${b.is_buy_now ? 'bought' : 'bid'} <b>${money(b.amount)}</b> on ${esc(it ? it.title : '')}</span>`;
     });
     const html = parts.length ? parts.join('') : '<span>Bids will appear here as they come in.</span>';
     if (html === lastTicker) return;

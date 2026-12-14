@@ -22,6 +22,9 @@
     return [low, low + inc];
   };
   A.code = (item) => (item && item.item_code) || (item ? '#' + item.item_no : '');
+  // Optional custom line shown under the title on phones and the stage (Item IDs are admin-only).
+  A.line = (item) => ((item && item.custom_line_1) || '').trim();
+  A.photoIcon = '<svg viewBox="0 0 24 24" width="40%" height="40%" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>';
   A.money = (n) => (n == null ? '—' : '$' + Number(n).toLocaleString('en-US'));
   A.$ = (sel, root) => (root || document).querySelector(sel);
   A.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
