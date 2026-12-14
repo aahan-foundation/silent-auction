@@ -194,7 +194,7 @@
             <button class="arrow" data-up="${i.id}" ${k === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="arrow" data-down="${i.id}" ${k === items.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button></td>
           <td class="thc">${i.images && i.images[0] ? `<img class="tthumb" src="${esc(i.images[0])}" alt="">` : '<div class="tthumb"></div>'}</td>
           <td><span class="code">${esc(i.item_code || '—')}</span></td>
-          <td><b>${esc(i.title)}</b>${i.donor ? `<div class="muted small">${esc(i.donor)}</div>` : ''}</td>
+          <td><b>${esc(i.title)}</b>${A.line(i) ? `<div class="small" style="color:var(--orange-text);font-weight:700">${esc(A.line(i))}</div>` : ''}${i.donor ? `<div class="muted small">${esc(i.donor)}</div>` : ''}</td>
           <td class="r num">${money(i.starting_bid)}</td><td class="r num">${money(i.min_increment)}</td><td class="r num">${i.buy_now ? money(i.buy_now) : '—'}</td>
           <td class="r num"><b>${L.current != null ? money(L.current) : '—'}</b>${L.leader ? `<div class="muted small">#${esc(L.leader)}</div>` : ''}</td>
           <td class="r num">${L.count}</td>
@@ -314,8 +314,9 @@
       <form id="itf" novalidate style="margin-top:14px">
         ${isNew && S.items.length ? `<label class="field"><span>Start from an existing item (optional)</span>
           <select class="input" id="srcSel"><option value="">— Blank item —</option>${S.items.map((x) => `<option value="${x.id}" ${copyFrom && copyFrom.id === x.id ? 'selected' : ''}>${esc(A.code(x))} ${esc(x.title)}</option>`).join('')}</select>
-          <div class="tiny muted" style="margin-top:4px">Copies the title, description, donor, prices and photos (as separate copies). Bids are never copied.</div></label>` : ''}
+          <div class="tiny muted" style="margin-top:4px">Copies the title, custom line, description, donor, prices and photos (as separate copies). Bids are never copied.</div></label>` : ''}
         <label class="field"><span>Title</span><input class="input" name="title" maxlength="200" value="${esc(it.title)}" required></label>
+        <label class="field"><span>Custom line (optional)</span><input class="input" name="custom_line_1" maxlength="80" value="${esc(it.custom_line_1 || '')}" placeholder="e.g. Includes 2 nights + breakfast"><small class="muted" style="display:block;margin-top:4px">Shown under the title on phones and the stage. About 30 characters fit on one line on the stage; longer lines end with "…". Leave blank for none.</small></label>
         <label class="field"><span>Description</span><textarea class="input" name="description">${esc(it.description)}</textarea></label>
         <label class="field"><span>Donated by (optional)</span><input class="input" name="donor" value="${esc(it.donor)}"></label>
         <div class="grid3">
@@ -365,6 +366,7 @@
         uploaded.splice(0, uploaded.length, ...uploaded.filter((u) => !old.includes(u)));
         f.title.value = src ? `${src.title} (copy)` : '';
         f.description.value = src ? src.description || '' : '';
+        f.custom_line_1.value = src ? src.custom_line_1 || '' : '';
         f.donor.value = src ? src.donor || '' : '';
         f.starting_bid.value = src ? src.starting_bid : '';
         f.min_increment.value = src ? src.min_increment : 5;
@@ -394,6 +396,7 @@
         const f = e.target, err = $('#ierr', ov);
         const row = {
           item_no: isNew ? nextNo : it.item_no, title: f.title.value.trim(), description: f.description.value.trim(),
+          custom_line_1: f.custom_line_1.value.trim() || null,
           donor: f.donor.value.trim(), starting_bid: parseInt(f.starting_bid.value, 10), min_increment: parseInt(f.min_increment.value, 10),
           buy_now: f.buy_now.value ? parseInt(f.buy_now.value, 10) : null, images, active: f.active.checked,
         };

@@ -452,3 +452,9 @@ grant execute on function public.admin_reorder(bigint[]) to authenticated;
 update public.items t set item_no = s.rn
 from (select id, row_number() over (order by item_no, id) as rn from public.items) s
 where t.id = s.id and t.item_no <> s.rn;
+
+-- ---------- custom line (Update 11) ----------
+alter table public.items add column if not exists custom_line_1 text;
+do $$ begin
+  alter table public.items add constraint items_custom_line_1_len check (custom_line_1 is null or char_length(custom_line_1) <= 80);
+exception when duplicate_object then null; end $$;

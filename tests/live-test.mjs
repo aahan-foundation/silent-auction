@@ -238,6 +238,22 @@ await step('Same email + different phone is refused; email + last 4 digits gets 
 });
 
 if (buyItem) {
+  await step('A bid at or above Buy Now offers Buy Now instead (cancelled, nothing placed)', async () => {
+    await pb.goto(SITE + '#/item/' + buyItem.id); await pb.waitForSelector('#amt', { timeout: 15000 });
+    const st = Number(buyItem.starting_bid), inc = Number(buyItem.min_increment) || 1, bn = Number(buyItem.buy_now);
+    const min = Number(await pb.getAttribute('#amt', 'min'));
+    let amt = st + Math.ceil(Math.max(0, bn - st) / inc) * inc; if (amt < min) amt = min;
+    const bidsBefore = await pb.evaluate(() => window.Auction.state.bids.size);
+    await pb.fill('#amt', String(amt)); await pb.click('#placeBid');
+    await pb.waitForSelector('.sheet #buy', { timeout: 8000 });
+    const txt = await pb.innerText('.sheet');
+    expect(/buy now price/i.test(txt) && /anyway/i.test(txt), `sheet said: ${txt.slice(0, 140)}`);
+    await shot(pb, '05b-over-buy-now', false);
+    await pb.click('.sheet #cancel'); await pb.waitForTimeout(1500);
+    expect(await pb.evaluate(() => window.Auction.state.bids.size) === bidsBefore, 'a bid was placed even though it was cancelled');
+    return `typed $${amt} (Buy Now $${bn}): offered "Buy now" or "Bid anyway"`;
+  });
+
   await step('Buy Now sells the item and everyone sees SOLD', async () => {
     await pb.goto(SITE + '#/item/' + buyItem.id); await pb.waitForSelector('#buyNow', { timeout: 15000 });
     await pb.click('#buyNow'); await pb.click('.sheet #go'); await pb.waitForSelector('#toast.ok', { timeout: 15000 });
@@ -250,7 +266,7 @@ if (buyItem) {
     await pa.waitForFunction((t) => ![...document.querySelectorAll('.row-title')].some((e) => e.textContent.trim() === t), buyItem.title, { timeout: 8000 });
     return `${buyItem.item_code || "item"}, and it left the bidding list`;
   });
-} else skip('Buy Now sells the item and everyone sees SOLD', 'no unsold item with a Buy Now price; add one and run again');
+} else { skip('A bid at or above Buy Now offers Buy Now instead (cancelled, nothing placed)', 'no unsold item with a Buy Now price'); skip('Buy Now sells the item and everyone sees SOLD', 'no unsold item with a Buy Now price; add one and run again'); }
 
 await step('My Bids page shows A\'s items', async () => {
   await pa.goto(SITE + '#/mine'); await pa.waitForSelector('.summary', { timeout: 10000 });
@@ -294,18 +310,27 @@ await step('Live board tab on a phone stays inside the app, with the bottom menu
   expect(await pa.locator('.bcard').count() === items.length, 'not every item is listed on the phone board');
   await shot(pa, '09b-live-board-phone', true);
   await pa.click('.tabs a[data-tab=items]');
-  await pa.waitForSelector('.row-no', { timeout: 15000 });
+  await pa.waitForSelector('.row', { timeout: 15000 });
   return 'board, then back to Items with the menu';
 });
 
-await step('Every item has an Item ID like CD-234, all different', async () => {
+await step('Item IDs exist for the admin, but phones and the stage show the custom line instead', async () => {
   const codes = items.map((i) => i.item_code);
   const bad = codes.filter((c) => !/^[A-Z]{2}-\d{3}$/.test(c || ''));
   expect(!bad.length, `bad Item IDs: ${bad.join(', ') || '(missing)'}`);
   expect(new Set(codes).size === codes.length, 'two items share an Item ID');
-  const shown = (await pa.locator('.row-no').first().innerText()).trim();
-  expect(/^[A-Z]{2}-\d{3}$/.test(shown), `bidder screen shows "${shown}" instead of an Item ID`);
-  return `${codes.length} IDs, e.g. ${codes[0]}`;
+  const re = new RegExp('\\b(' + codes.join('|') + ')\\b');
+  await pa.goto(SITE + '#/'); await pa.waitForSelector('.row', { timeout: 15000 });
+  const phoneTxt = await pa.innerText('body');
+  expect(!re.test(phoneTxt), `an Item ID shows on the phone: ${(phoneTxt.match(re) || [])[0]}`);
+  const ps = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  await ps.goto(SITE + 'stage.html'); await ps.waitForSelector('.tile', { timeout: 20000 }); await ps.waitForTimeout(1500);
+  const stageTxt = await ps.innerText('body');
+  expect(!re.test(stageTxt), `an Item ID shows on the stage: ${(stageTxt.match(re) || [])[0]}`);
+  const withLine = items.filter((i) => (i.custom_line_1 || '').trim());
+  for (const i of withLine.slice(0, 3)) expect(stageTxt.includes(i.custom_line_1.trim()) || phoneTxt.includes(i.custom_line_1.trim()), `custom line "${i.custom_line_1}" not shown`);
+  await ps.context().close();
+  return `${codes.length} IDs kept for admin; none on phone or stage; ${withLine.length} item(s) with a custom line`;
 });
 
 for (const [label, vp] of [['iPhone SE 375×667', { width: 375, height: 667 }], ['iPhone 15 Pro Max 430×932', { width: 430, height: 932 }], ['Android 412×915', { width: 412, height: 915 }]]) {
